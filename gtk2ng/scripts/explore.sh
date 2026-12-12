@@ -148,6 +148,7 @@ for line in source.splitlines():
         fields[current] = value.strip()
 
 packages = set()
+native_tool_deps = {"libgirepository1.0-dev"}
 for field in ("Build-Depends", "Build-Depends-Arch"):
     value = fields.get(field, "")
     parts, depth, start = [], 0, 0
@@ -164,7 +165,7 @@ for field in ("Build-Depends", "Build-Depends-Arch"):
         for alternative in part.split("|"):
             alternative = re.sub(r"\[[^]]+\]|<[^>]+>", "", alternative)
             match = re.match(r"\s*([a-z0-9][a-z0-9+.-]*)", alternative)
-            if match and match.group(1).endswith("-dev"):
+            if match and match.group(1).endswith("-dev") and match.group(1) not in native_tool_deps:
                 name = match.group(1)
                 metadata = subprocess.run(
                     ["apt-cache", "show", f"{name}:{arch}"],
@@ -213,7 +214,7 @@ if [ -n "$STOCK_VER" ]; then
         HOST_GNU_TYPE="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_GNU_TYPE)"
         HOST_MULTIARCH="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_MULTIARCH)"
         CROSS_ENV=("CC=$HOST_GNU_TYPE-gcc" "CXX=$HOST_GNU_TYPE-g++"
-            "PKG_CONFIG_LIBDIR=/usr/lib/$HOST_MULTIARCH/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig")
+            "PKG_CONFIG_LIBDIR=/usr/lib/$HOST_MULTIARCH/pkgconfig:/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig")
     fi
     ( cd ng || exit 1
       # The distro's rules ship README, which `make dist` generates from README.in

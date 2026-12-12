@@ -196,6 +196,15 @@ fi
 say "gtk2-ng configure.ac requirements:"
 grep -nE 'PKG_CHECK_MODULES|_required_version=|AM_PATH|--with-|--enable-' ng/configure.ac | grep -ciE 'fribidi' | sed 's/^/fribidi mentions: /' | code
 if apt-get install -y -qq "libfribidi-dev:$BUILD_ARCH" >/dev/null 2>&1; then say "libfribidi-dev:$BUILD_ARCH: ok"; else say "FAILED: libfribidi-dev:$BUILD_ARCH"; fi
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    if apt-get install -y -qq --no-install-recommends libgtk2.0-bin >/dev/null 2>&1 \
+        && command -v gtk-update-icon-cache >/dev/null; then
+        say "native gtk-update-icon-cache: ok"
+    else
+        say "FAILED: installing native gtk-update-icon-cache"
+        RC=1
+    fi
+fi
 
 step "Build gtk2-ng with the distro's debian/ directory"
 # Version: <upstream>+git<date of the commit>-1<flavor><N>~<target>, e.g.

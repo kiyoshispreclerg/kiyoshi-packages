@@ -1,3 +1,10 @@
+xlibre-server (2:25.2.2-2) unstable; urgency=medium
+
+  * Install upstream ABI helper files in xserver-xlibre-dev.
+  * Mark ABI helper files in the installer udeb as intentionally uninstalled.
+
+ -- NexusSfan <nexussfan@duck.com>  Sat, 12 Dec 2026 10:02:30 +0000
+
 xlibre-server (2:25.2.2-1) unstable; urgency=high
 
   * New upstream version 25.2.2

@@ -2,7 +2,8 @@
 # GTK2, whether its patches apply to gtk2-ng, builds it with that packaging and
 # compares the ABI (job `explore`), then installs the result over the distro's GTK2,
 # runs GTK2 programs and goes back (job `smoke`). The result is the job summaries and
-# the `gtk2ng-<target>` artifacts. With `release` ticked, and only if every target
+# the `gtk2ng-<target>` artifacts (plus i386 Jammy and Trixie test artifacts). With
+# `release` ticked, and only if every target
 # built and passed the smoke test, the packages go to the apt repository (component
 # main) and the Publish workflow runs.
 name: GTK2-ng
@@ -22,7 +23,7 @@ on:
                 description: 'Revision of the same source (1 gives ...-1ng1); empty = 1'
                 required: false
             release:
-                description: 'Add the packages to the apt repository (only if all 5 targets build and pass the smoke test)'
+                description: 'Add the packages to the apt repository (only if all builds pass the smoke tests)'
                 type: boolean
                 default: false
             url:
@@ -40,11 +41,13 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - { image: 'ubuntu:22.04', target: ubuntu22.04 }
-                    - { image: 'ubuntu:24.04', target: ubuntu24.04 }
-                    - { image: 'ubuntu:26.04', target: ubuntu26.04 }
-                    - { image: 'debian:12', target: debian12 }
-                    - { image: 'debian:13', target: debian13 }
+                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: amd64, artifact: gtk2ng-ubuntu22.04 }
+                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: i386, artifact: gtk2ng-ubuntu22.04-i386 }
+                    - { image: 'ubuntu:24.04', target: ubuntu24.04, arch: amd64, artifact: gtk2ng-ubuntu24.04 }
+                    - { image: 'ubuntu:26.04', target: ubuntu26.04, arch: amd64, artifact: gtk2ng-ubuntu26.04 }
+                    - { image: 'debian:12', target: debian12, arch: amd64, artifact: gtk2ng-debian12 }
+                    - { image: 'debian:13', target: debian13, arch: amd64, artifact: gtk2ng-debian13 }
+                    - { image: 'debian:13', target: debian13, arch: i386, artifact: gtk2ng-debian13-i386 }
         container:
             image: ${{ matrix.image }}
         steps:
@@ -59,6 +62,7 @@ jobs:
                   GTK2NG_URL: ${{ inputs.url }}
                   FLAVOR: ${{ inputs.flavor }}
                   NG_REV: ${{ inputs.rev }}
+                  BUILD_ARCH: ${{ matrix.arch }}
               run: |
                   [ -n "$GTK2NG_REF" ] || unset GTK2NG_REF
                   [ -n "$GTK2NG_URL" ] || unset GTK2NG_URL
@@ -69,7 +73,7 @@ jobs:
             - uses: actions/upload-artifact@v4
               if: always()
               with:
-                  name: gtk2ng-${{ matrix.target }}
+                  name: ${{ matrix.artifact }}
                   path: report/
 
     # Installs the packages the previous job built over the distro's own GTK2, in a
@@ -83,11 +87,13 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - { image: 'ubuntu:22.04', target: ubuntu22.04 }
-                    - { image: 'ubuntu:24.04', target: ubuntu24.04 }
-                    - { image: 'ubuntu:26.04', target: ubuntu26.04 }
-                    - { image: 'debian:12', target: debian12 }
-                    - { image: 'debian:13', target: debian13 }
+                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: amd64, artifact: gtk2ng-ubuntu22.04 }
+                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: i386, artifact: gtk2ng-ubuntu22.04-i386 }
+                    - { image: 'ubuntu:24.04', target: ubuntu24.04, arch: amd64, artifact: gtk2ng-ubuntu24.04 }
+                    - { image: 'ubuntu:26.04', target: ubuntu26.04, arch: amd64, artifact: gtk2ng-ubuntu26.04 }
+                    - { image: 'debian:12', target: debian12, arch: amd64, artifact: gtk2ng-debian12 }
+                    - { image: 'debian:13', target: debian13, arch: amd64, artifact: gtk2ng-debian13 }
+                    - { image: 'debian:13', target: debian13, arch: i386, artifact: gtk2ng-debian13-i386 }
         container:
             image: ${{ matrix.image }}
         steps:
@@ -98,17 +104,24 @@ jobs:
                   cd repo && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA"
             - uses: actions/download-artifact@v4
               with:
-                  name: gtk2ng-${{ matrix.target }}
+                  name: ${{ matrix.artifact }}
                   path: debs
             - name: Smoke test
               run: |
-                  FLAVOR="${{ inputs.flavor }}" DEBS="$PWD/debs" REPORT_DIR="$PWD/smoke-report" repo/gtk2ng/scripts/smoke.sh; rc=$?
+                  export FLAVOR="${{ inputs.flavor }}" BUILD_ARCH="${{ matrix.arch }}"
+                  export DEBS="$PWD/debs" REPORT_DIR="$PWD/smoke-report"
+                  if [ "$BUILD_ARCH" = i386 ]; then
+                      repo/gtk2ng/scripts/smoke-i386.sh || rc=$?
+                  else
+                      repo/gtk2ng/scripts/smoke.sh || rc=$?
+                  fi
+                  rc="${rc:-0}"
                   cat smoke-report/summary.md >> "$GITHUB_STEP_SUMMARY"
                   exit $rc
             - uses: actions/upload-artifact@v4
               if: always()
               with:
-                  name: gtk2ng-smoke-${{ matrix.target }}
+                  name: gtk2ng-smoke-${{ matrix.target }}-${{ matrix.arch }}
                   path: smoke-report/
 
     release:
@@ -137,13 +150,26 @@ jobs:
                   mkdir -p pool
                   for d in artifacts/gtk2ng-*; do
                       case "$(basename "$d")" in gtk2ng-smoke-*) continue ;; esac
-                      cp "$d"/*.deb pool/
+                      case "$(basename "$d")" in
+                      gtk2ng-ubuntu22.04-i386|gtk2ng-debian13-i386)
+                          cp "$d"/*_i386.deb pool/
+                          ;;
+                      *)
+                          cp "$d"/*.deb pool/
+                          ;;
+                      esac
                   done
                   for t in ubuntu22.04 ubuntu24.04 ubuntu26.04 debian12 debian13; do
                       n="$(find pool -name "*~${t}_*.deb" | wc -l)"
                       echo "$t: $n packages"
                       [ "$n" -gt 0 ] || { echo "::error::no package for $t: not releasing"; exit 1; }
                   done
+                  n="$(find pool -name '*~ubuntu22.04_i386.deb' | wc -l)"
+                  echo "ubuntu22.04 i386: $n packages"
+                  [ "$n" -gt 0 ] || { echo "::error::no i386 packages for ubuntu22.04: not releasing"; exit 1; }
+                  n="$(find pool -name '*~debian13_i386.deb' | wc -l)"
+                  echo "debian13 i386: $n packages"
+                  [ "$n" -gt 0 ] || { echo "::error::no i386 packages for debian13: not releasing"; exit 1; }
                   gh release view pool -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
                       gh release create pool -R "$GITHUB_REPOSITORY" --title pool \
                           --notes "Todos os .deb do repositório apt. Gerenciado pelos workflows; não edite à mão."

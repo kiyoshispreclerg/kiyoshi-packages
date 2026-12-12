@@ -39,14 +39,15 @@ for deb in debs/*.deb; do
     esac
     suite="$(scripts/suite-of.sh "$deb")"
     pkg="$(dpkg-deb -f "$deb" Package)"; ver="$(dpkg-deb -f "$deb" Version)"
-    key="$comp|$suite|$pkg"
+    arch="$(dpkg-deb -f "$deb" Architecture)"
+    key="$comp|$suite|$pkg|$arch"
     if [ -z "${best_ver[$key]:-}" ] || dpkg --compare-versions "$ver" gt "${best_ver[$key]}"; then
         best_ver[$key]="$ver"; best_file[$key]="$deb"
     fi
 done
 for key in "${!best_file[@]}"; do
-    IFS='|' read -r comp suite pkg <<<"$key"
-    echo "publish: $comp/$suite $pkg ${best_ver[$key]}"
+    IFS='|' read -r comp suite pkg arch <<<"$key"
+    echo "publish: $comp/$suite $pkg:$arch ${best_ver[$key]}"
     reprepro -b repo-work -C "$comp" includedeb "$suite" "${best_file[$key]}"
 done
 

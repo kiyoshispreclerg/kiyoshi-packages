@@ -96,11 +96,21 @@ def main():
     def newname(tmpl, flavor=F):
         return tmpl.replace("@F@", flavor)
 
-    # distro name -> our name, for the dependency rewrite
+    available = set()
+    for deb in a.debs:
+        if "dbgsym" not in os.path.basename(deb):
+            available.add(subprocess.check_output(
+                ["dpkg-deb", "-f", deb, "Package"], text=True
+            ).strip())
+
+    # Only rewrite dependencies for packages included in this build. This lets a
+    # cross-build keep distro packages for components it intentionally omits.
     rename = {}
     for old, tmpl in PACKAGES:
         for o in old:
-            rename[o] = newname(tmpl)
+            if o in available:
+                rename[o] = newname(tmpl)
+    replaceable = {name for names, _ in PACKAGES for name in names}
 
     built = {}   # our name -> (old names, version, control fields)
     work = tempfile.mkdtemp()
@@ -120,6 +130,17 @@ def main():
         old_names, tmpl = entry
         new = newname(tmpl)
         version = get(fields, "Version")
+        if get(fields, "Architecture") == "i386":
+            # The stock amd64 GTK2 package may remain installed. Shared docs and
+            # lintian overrides have identical paths across architectures, so keep
+            # those files only in the native package.
+            for rel in (os.path.join("usr/share/doc", pkg),
+                        os.path.join("usr/share/lintian/overrides", pkg)):
+                path = os.path.join(d, rel)
+                if os.path.isdir(path) and not os.path.islink(path):
+                    shutil.rmtree(path)
+                elif os.path.lexists(path):
+                    os.unlink(path)
 
         # dependencies on packages of the set follow the new names
         for fld in DEP_FIELDS:
@@ -133,7 +154,14 @@ def main():
                     alt = alt.strip()
                     m = re.match(r"^([a-z0-9][a-z0-9+.\-]*)(:[a-z0-9\-]+)?(.*)$", alt)
                     name = m.group(1)
-                    alts.append(rename.get(name, name) + (m.group(2) or "") + m.group(3))
+                    rest = m.group(3)
+                    if name in replaceable and name not in available:
+                        rest = re.sub(
+                            r"\(=\s*" + re.escape(version) + r"\)",
+                            "(= %s)" % a.stock_ver,
+                            rest,
+                        )
+                    alts.append(rename.get(name, name) + (m.group(2) or "") + rest)
                 out.append(" | ".join(alts))
             put(fields, fld, ", ".join(out))
 
@@ -144,16 +172,20 @@ def main():
             cur = split_deps(get(fields, "Depends") or "")
             put(fields, "Depends", ", ".join(cur + ["libgtk2-%s-0 (= %s)" % (F, version)]))
 
-        # replaces the distro's package (and, for king, the ng one)
+        # replaces the distro's package (and, for king, the ng one). Qualify
+        # architecture-specific binaries so i386 and amd64 replacements coexist.
         stock = list(old_names)
         others = [newname(tmpl, "ng")] if F == "king" else []
         provides = split_deps(get(fields, "Provides") or "")
         provides += ["%s (= %s)" % (n, a.stock_ver) for n in stock]
         provides += ["%s (= %s)" % (n, version) for n in others]
         put(fields, "Provides", ", ".join(provides), after="Depends")
+        arch = get(fields, "Architecture")
+        stock_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in stock]
+        others_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in others]
         for fld in ("Conflicts", "Replaces"):
             cur = split_deps(get(fields, fld) or "")
-            put(fields, fld, ", ".join(cur + stock + others), after="Provides")
+            put(fields, fld, ", ".join(cur + stock_replaced + others_replaced), after="Provides")
 
         put(fields, "Package", new)
         put(fields, "Source", "gtk2-" + F)

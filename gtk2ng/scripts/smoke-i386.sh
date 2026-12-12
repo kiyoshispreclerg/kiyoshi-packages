@@ -9,7 +9,7 @@ DEBS="$(realpath "${DEBS:-$PWD/debs}")"
 FLAVOR="${FLAVOR:-ng}"
 REPORT_DIR="$(realpath -m "${REPORT_DIR:-$PWD/gtk2ng-smoke-i386}")"
 WORK="${WORK:-$PWD/gtk2ng-smoke-i386-work}"
-PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
 export PKG_CONFIG_LIBDIR
 mkdir -p "$REPORT_DIR" "$WORK"
 R="$REPORT_DIR/summary.md"

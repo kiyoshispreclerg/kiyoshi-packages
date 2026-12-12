@@ -121,12 +121,62 @@ if [ -n "$STOCK_VER" ]; then
 fi
 
 step "Build dependencies"
-if apt-get build-dep -a "$BUILD_ARCH" -y gtk+2.0 >"$REPORT_DIR/build-dep.log" 2>&1; then
-    say "stock build-deps ($BUILD_ARCH): ok"
+if apt-get build-dep -y gtk+2.0 >"$REPORT_DIR/build-dep.log" 2>&1; then
+    say "native build tools and dependencies: ok"
 else
     say "FAILED: apt-get build-dep gtk+2.0"
     tail -n 30 "$REPORT_DIR/build-dep.log" | code
     RC=1
+fi
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    # Keep build tools (such as Python) native; only the -dev dependencies need the
+    # target architecture, since apt-get build-dep -a incorrectly requests python3:i386.
+    mapfile -t TARGET_DEV_DEPS < <(python3 - "$WORK/stock/debian/control" "$BUILD_ARCH" <<'PY'
+import re
+import sys
+
+control, arch = sys.argv[1:]
+source = next(p for p in open(control).read().split("\n\n") if p.startswith("Source:"))
+fields = {}
+current = None
+for line in source.splitlines():
+    if line[:1] in (" ", "\t") and current:
+        fields[current] += " " + line.strip()
+    else:
+        current, _, value = line.partition(":")
+        fields[current] = value.strip()
+
+packages = set()
+for field in ("Build-Depends", "Build-Depends-Arch"):
+    value = fields.get(field, "")
+    parts, depth, start = [], 0, 0
+    for i, char in enumerate(value):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(value[start:i])
+            start = i + 1
+    parts.append(value[start:])
+    for part in parts:
+        for alternative in part.split("|"):
+            alternative = re.sub(r"\[[^]]+\]|<[^>]+>", "", alternative)
+            match = re.match(r"\s*([a-z0-9][a-z0-9+.-]*)", alternative)
+            if match and match.group(1).endswith("-dev"):
+                packages.add(f"{match.group(1)}:{arch}")
+print("\n".join(sorted(packages)))
+PY
+    )
+    if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] \
+        && apt-get install -y -qq --no-install-recommends "${TARGET_DEV_DEPS[@]}" \
+            >"$REPORT_DIR/target-deps.log" 2>&1; then
+        say "target development dependencies ($BUILD_ARCH): ok"
+    else
+        say "FAILED installing target development dependencies ($BUILD_ARCH)"
+        tail -n 30 "$REPORT_DIR/target-deps.log" | code
+        RC=1
+    fi
 fi
 # gtk2-ng needs fribidi; list what its configure asks for beyond the stock list
 say "gtk2-ng configure.ac requirements:"
@@ -150,7 +200,7 @@ if [ -n "$STOCK_VER" ]; then
         HOST_GNU_TYPE="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_GNU_TYPE)"
         HOST_MULTIARCH="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_MULTIARCH)"
         CROSS_ENV=("CC=$HOST_GNU_TYPE-gcc" "CXX=$HOST_GNU_TYPE-g++"
-            "PKG_CONFIG_LIBDIR=/usr/lib/$HOST_MULTIARCH/pkgconfig:/usr/share/pkgconfig")
+            "PKG_CONFIG_LIBDIR=/usr/lib/$HOST_MULTIARCH/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig")
     fi
     ( cd ng || exit 1
       # The distro's rules ship README, which `make dist` generates from README.in

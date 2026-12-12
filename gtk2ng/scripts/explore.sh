@@ -167,7 +167,8 @@ for field in ("Build-Depends", "Build-Depends-Arch"):
             if match and match.group(1).endswith("-dev"):
                 name = match.group(1)
                 metadata = subprocess.run(
-                    ["apt-cache", "show", name], capture_output=True, text=True, check=False
+                    ["apt-cache", "show", f"{name}:{arch}"],
+                    capture_output=True, text=True, check=False
                 ).stdout
                 if any(
                     paragraph.startswith(f"Package: {name}\n")
@@ -181,7 +182,7 @@ PY
     if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] \
         && apt-get install -y -qq --no-install-recommends "${TARGET_DEV_DEPS[@]}" \
             >"$REPORT_DIR/target-deps.log" 2>&1; then
-        say "target development dependencies ($BUILD_ARCH): ok"
+        say "target development dependencies ($BUILD_ARCH): \`${TARGET_DEV_DEPS[*]}\`"
     else
         say "FAILED installing target development dependencies ($BUILD_ARCH)"
         tail -n 30 "$REPORT_DIR/target-deps.log" | code

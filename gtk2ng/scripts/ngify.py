@@ -130,6 +130,17 @@ def main():
         old_names, tmpl = entry
         new = newname(tmpl)
         version = get(fields, "Version")
+        if get(fields, "Architecture") == "i386":
+            # The stock amd64 GTK2 package may remain installed. Shared docs and
+            # lintian overrides have identical paths across architectures, so keep
+            # those files only in the native package.
+            for rel in (os.path.join("usr/share/doc", pkg),
+                        os.path.join("usr/share/lintian/overrides", pkg)):
+                path = os.path.join(d, rel)
+                if os.path.isdir(path) and not os.path.islink(path):
+                    shutil.rmtree(path)
+                elif os.path.lexists(path):
+                    os.unlink(path)
 
         # dependencies on packages of the set follow the new names
         for fld in DEP_FIELDS:

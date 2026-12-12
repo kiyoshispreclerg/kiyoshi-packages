@@ -133,6 +133,7 @@ if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
     # target architecture, since apt-get build-dep -a incorrectly requests python3:i386.
     mapfile -t TARGET_DEV_DEPS < <(python3 - "$WORK/stock/debian/control" "$BUILD_ARCH" <<'PY'
 import re
+import subprocess
 import sys
 
 control, arch = sys.argv[1:]
@@ -164,7 +165,16 @@ for field in ("Build-Depends", "Build-Depends-Arch"):
             alternative = re.sub(r"\[[^]]+\]|<[^>]+>", "", alternative)
             match = re.match(r"\s*([a-z0-9][a-z0-9+.-]*)", alternative)
             if match and match.group(1).endswith("-dev"):
-                packages.add(f"{match.group(1)}:{arch}")
+                name = match.group(1)
+                metadata = subprocess.run(
+                    ["apt-cache", "show", name], capture_output=True, text=True, check=False
+                ).stdout
+                if any(
+                    paragraph.startswith(f"Package: {name}\n")
+                    and f"\nArchitecture: {arch}\n" in f"\n{paragraph}\n"
+                    for paragraph in metadata.split("\n\n")
+                ):
+                    packages.add(f"{name}:{arch}")
 print("\n".join(sorted(packages)))
 PY
     )

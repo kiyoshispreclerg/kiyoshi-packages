@@ -96,11 +96,20 @@ def main():
     def newname(tmpl, flavor=F):
         return tmpl.replace("@F@", flavor)
 
-    # distro name -> our name, for the dependency rewrite
+    available = set()
+    for deb in a.debs:
+        if "dbgsym" not in os.path.basename(deb):
+            available.add(subprocess.check_output(
+                ["dpkg-deb", "-f", deb, "Package"], text=True
+            ).strip())
+
+    # Only rewrite dependencies for packages included in this build. This lets a
+    # cross-build keep distro packages for components it intentionally omits.
     rename = {}
     for old, tmpl in PACKAGES:
         for o in old:
-            rename[o] = newname(tmpl)
+            if o in available:
+                rename[o] = newname(tmpl)
 
     built = {}   # our name -> (old names, version, control fields)
     work = tempfile.mkdtemp()

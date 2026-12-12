@@ -4,7 +4,7 @@
 <body style="font:16px/1.5 system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem">
 <p><b>English</b> · <a href="pt-BR.html">Português</a></p>
 <h1>kiyoshi-packages</h1>
-<p>An apt repository with Kiyoshi's programs and XLibre, for Ubuntu 22.04/24.04/26.04, Linux Mint 21/22 and Debian 12/13 (and Devuan 5/6, LMDE 7). Architecture: amd64; GTK2-ng also provides i386 packages for Ubuntu 22.04 (Jammy) multilib.</p>
+<p>An apt repository with Kiyoshi's programs and XLibre, for Ubuntu 22.04/24.04/26.04, Linux Mint 21/22 and Debian 12/13 (and Devuan 5/6, LMDE 7). Architecture: amd64; GTK2-ng also provides i386 packages for Ubuntu 22.04 (Jammy) and Debian 13 (Trixie) multilib.</p>
 <p><b>Easy way:</b> download <a href="kiyoshi-packages-repo_all.deb">kiyoshi-packages-repo_all.deb</a> and install it (double-click in the package manager, or <code>sudo apt install ./kiyoshi-packages-repo_all.deb</code>). It installs the key and the apt source for your system; then just <code>sudo apt update</code>. To choose the XLibre channel (none, <code>stable</code> or <code>beta</code>): <code>sudo dpkg-reconfigure kiyoshi-packages-repo</code>. Removing the package removes the source and the key.</p>
 <p>Or manually:</p>
 <pre>sudo install -d -m 0755 /etc/apt/keyrings

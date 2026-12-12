@@ -40,7 +40,7 @@ Origin: kiyoshi-packages
 Label: kiyoshi-packages
 Codename: trixie
 Suite: trixie
-Architectures: amd64
+Architectures: amd64 i386
 Components: main stable beta
 Description: Pacotes do Kiyoshi para Debian 13 (e Devuan 6)
 SignWith: @KEYID@

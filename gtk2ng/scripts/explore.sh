@@ -121,8 +121,13 @@ if [ -n "$STOCK_VER" ]; then
 fi
 
 step "Build dependencies"
-if apt-get build-dep -a "$BUILD_ARCH" -y -qq gtk+2.0 >/dev/null 2>&1; then say "stock build-deps ($BUILD_ARCH): ok"
-else say "FAILED: apt-get build-dep gtk+2.0"; fi
+if apt-get build-dep -a "$BUILD_ARCH" -y -qq gtk+2.0 >"$REPORT_DIR/build-dep.log" 2>&1; then
+    say "stock build-deps ($BUILD_ARCH): ok"
+else
+    say "FAILED: apt-get build-dep gtk+2.0"
+    tail -n 30 "$REPORT_DIR/build-dep.log" | code
+    RC=1
+fi
 # gtk2-ng needs fribidi; list what its configure asks for beyond the stock list
 say "gtk2-ng configure.ac requirements:"
 grep -nE 'PKG_CHECK_MODULES|_required_version=|AM_PATH|--with-|--enable-' ng/configure.ac | grep -ciE 'fribidi' | sed 's/^/fribidi mentions: /' | code
@@ -140,6 +145,13 @@ if [ -n "$STOCK_VER" ]; then
     # gtk2-ng carries an old debian/ of its own (gtk+-cvs, 1998): replace it
     rm -rf ng/debian
     cp -a stock/debian ng/debian
+    CROSS_ENV=()
+    if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+        HOST_GNU_TYPE="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_GNU_TYPE)"
+        HOST_MULTIARCH="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_MULTIARCH)"
+        CROSS_ENV=("CC=$HOST_GNU_TYPE-gcc" "CXX=$HOST_GNU_TYPE-g++"
+            "PKG_CONFIG_LIBDIR=/usr/lib/$HOST_MULTIARCH/pkgconfig:/usr/share/pkgconfig")
+    fi
     ( cd ng || exit 1
       # The distro's rules ship README, which `make dist` generates from README.in
       [ -e README ] || cp README.md README
@@ -150,7 +162,7 @@ if [ -n "$STOCK_VER" ]; then
       # tree does not (first run: only dh_install of libgtk2.0-doc/libgail-doc failed): skip them
       # New symbols in libgtk2.0-0 are only reported (the check level is 4 in the distro's
       # rules, which fails the build): the diff stays in build.log, and it is the ABI result
-      DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc" dpkg-buildpackage -a "$BUILD_ARCH" -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
+      env "${CROSS_ENV[@]}" DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc" dpkg-buildpackage -a "$BUILD_ARCH" -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
     BUILD_RC=$?
     say "dpkg-buildpackage exit code: $BUILD_RC (full log: build.log)"
     [ "$BUILD_RC" = 0 ] || RC=1

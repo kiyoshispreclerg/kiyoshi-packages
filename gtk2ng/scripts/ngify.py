@@ -110,6 +110,7 @@ def main():
         for o in old:
             if o in available:
                 rename[o] = newname(tmpl)
+    replaceable = {name for names, _ in PACKAGES for name in names}
 
     built = {}   # our name -> (old names, version, control fields)
     work = tempfile.mkdtemp()
@@ -142,7 +143,14 @@ def main():
                     alt = alt.strip()
                     m = re.match(r"^([a-z0-9][a-z0-9+.\-]*)(:[a-z0-9\-]+)?(.*)$", alt)
                     name = m.group(1)
-                    alts.append(rename.get(name, name) + (m.group(2) or "") + m.group(3))
+                    rest = m.group(3)
+                    if name in replaceable and name not in available:
+                        rest = re.sub(
+                            r"\(=\s*" + re.escape(version) + r"\)",
+                            "(= %s)" % a.stock_ver,
+                            rest,
+                        )
+                    alts.append(rename.get(name, name) + (m.group(2) or "") + rest)
                 out.append(" | ".join(alts))
             put(fields, fld, ", ".join(out))
 

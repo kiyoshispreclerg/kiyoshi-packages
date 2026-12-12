@@ -2,6 +2,7 @@ usr/include/xorg
 usr/lib/*/pkgconfig/xorg-server.pc
 usr/lib/*/pkgconfig/xlibre-server.pc
 usr/share/aclocal
+usr/share/xorg-server/abi
 
 ../../debian/local/dh_xsf_substvars usr/bin
 ../../debian/local/xsf.pm /usr/share/perl5/Debian/Debhelper/Sequence/

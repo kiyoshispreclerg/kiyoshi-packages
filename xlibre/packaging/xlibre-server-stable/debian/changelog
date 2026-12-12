@@ -1,3 +1,10 @@
+xlibre-server (2:25.1.7-2) unstable; urgency=medium
+
+  * Install Xkdrive.1 in xserver-xlibre-common.
+  * Install the upstream ABI helper files in xserver-xlibre-dev.
+
+ -- NexusSfan <nexussfan@duck.com>  Sat, 12 Dec 2026 09:27:48 +0000
+
 xlibre-server (2:25.1.7-1) unstable; urgency=medium
 
   * New upstream version 25.1.7

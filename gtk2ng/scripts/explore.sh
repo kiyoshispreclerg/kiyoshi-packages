@@ -235,11 +235,12 @@ if [ -n "$STOCK_VER" ]; then
       # tree does not (first run: only dh_install of libgtk2.0-doc/libgail-doc failed): skip them
       # New symbols in libgtk2.0-0 are only reported (the check level is 4 in the distro's
       # rules, which fails the build): the diff stays in build.log, and it is the ABI result
-      env "${CROSS_ENV[@]}"       DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc"
+      DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc"
       if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
           DH_OPTIONS="$DH_OPTIONS -Ngir1.2-gtk-2.0"
       fi
-      DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="$DH_OPTIONS" dpkg-buildpackage -a "$BUILD_ARCH" -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
+      env "${CROSS_ENV[@]}" DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="$DH_OPTIONS" \
+          dpkg-buildpackage -a "$BUILD_ARCH" -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
     BUILD_RC=$?
     say "dpkg-buildpackage exit code: $BUILD_RC (full log: build.log)"
     [ "$BUILD_RC" = 0 ] || RC=1

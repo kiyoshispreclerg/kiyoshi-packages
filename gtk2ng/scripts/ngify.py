@@ -161,16 +161,20 @@ def main():
             cur = split_deps(get(fields, "Depends") or "")
             put(fields, "Depends", ", ".join(cur + ["libgtk2-%s-0 (= %s)" % (F, version)]))
 
-        # replaces the distro's package (and, for king, the ng one)
+        # replaces the distro's package (and, for king, the ng one). Qualify
+        # architecture-specific binaries so i386 and amd64 replacements coexist.
         stock = list(old_names)
         others = [newname(tmpl, "ng")] if F == "king" else []
         provides = split_deps(get(fields, "Provides") or "")
         provides += ["%s (= %s)" % (n, a.stock_ver) for n in stock]
         provides += ["%s (= %s)" % (n, version) for n in others]
         put(fields, "Provides", ", ".join(provides), after="Depends")
+        arch = get(fields, "Architecture")
+        stock_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in stock]
+        others_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in others]
         for fld in ("Conflicts", "Replaces"):
             cur = split_deps(get(fields, fld) or "")
-            put(fields, fld, ", ".join(cur + stock + others), after="Provides")
+            put(fields, fld, ", ".join(cur + stock_replaced + others_replaced), after="Provides")
 
         put(fields, "Package", new)
         put(fields, "Source", "gtk2-" + F)

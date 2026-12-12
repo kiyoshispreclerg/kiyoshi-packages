@@ -1,0 +1,89 @@
+#!/bin/bash
+# Verify that the Jammy i386 packages replace the distro's multilib GTK2 without
+# disturbing its amd64 GTK2, and that an existing 32-bit GTK2 program still runs.
+set -uo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEBS="$(realpath "${DEBS:-$PWD/debs}")"
+FLAVOR="${FLAVOR:-ng}"
+REPORT_DIR="$(realpath -m "${REPORT_DIR:-$PWD/gtk2ng-smoke-i386}")"
+WORK="${WORK:-$PWD/gtk2ng-smoke-i386-work}"
+PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+export PKG_CONFIG_LIBDIR
+mkdir -p "$REPORT_DIR" "$WORK"
+R="$REPORT_DIR/summary.md"
+: > "$R"
+FAILS=0
+
+say()  { printf '%s\n' "$*" | tee -a "$R"; }
+step() { printf '\n==== %s\n' "$*"; say ""; say "## $*"; }
+ok()   { say "- ok: $*"; }
+bad()  { say "- **FAILED**: $*"; FAILS=$((FAILS + 1)); }
+check() { local d="$1"; shift; if "$@" >>"$REPORT_DIR/smoke.log" 2>&1; then ok "$d"; else bad "$d"; fi; }
+run_smoke() {
+    local out rc
+    out="$(G_DEBUG=fatal-criticals timeout 60 xvfb-run -a "$1" 2>&1)"; rc=$?
+    printf '%s\n' "--- $2 (rc=$rc)" "$out" >> "$REPORT_DIR/smoke.log"
+    if [ "$rc" = 0 ] && grep -q '^SMOKE OK' <<<"$out"; then ok "$2"
+    else bad "$2 (exit $rc): $(tail -n 3 <<<"$out" | tr '\n' ' ')"; fi
+}
+
+step "Ubuntu 22.04 multilib GTK2 baseline"
+dpkg --add-architecture i386
+if apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+    gcc-multilib pkg-config xvfb xauth libgtk2.0-0:amd64 libgtk2.0-dev:i386 \
+    >"$REPORT_DIR/apt.log" 2>&1; then
+    ok "amd64 GTK2 and i386 development/runtime libraries installed"
+else
+    bad "installing amd64 GTK2 and i386 development/runtime libraries"
+fi
+if gcc -m32 -o "$WORK/smoke-i386" "$HERE/smoke/smoke.c" \
+    $(pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0) >>"$REPORT_DIR/smoke.log" 2>&1; then
+    ok "32-bit GTK2 smoke program compiled"
+else
+    bad "compiling the 32-bit GTK2 smoke program"
+fi
+check "test binary is ELF32" bash -c \
+    "readelf -h '$WORK/smoke-i386' | grep -q 'Class:.*ELF32'"
+run_smoke "$WORK/smoke-i386" "baseline program with stock GTK2:i386"
+
+step "Replace stock GTK2:i386"
+mapfile -t NG < <(find "$DEBS" -maxdepth 1 \( -name '*_i386.deb' -o -name '*_all.deb' \) \
+    ! -name "gtk2-${FLAVOR}_*_all.deb" ! -name '*dbgsym*' | sort)
+if [ "${#NG[@]}" = 0 ]; then
+    bad "no gtk2-$FLAVOR i386 packages in $DEBS"
+elif apt-get install -y "${NG[@]}" >"$REPORT_DIR/install.log" 2>&1; then
+    ok "apt installed ${#NG[@]} i386/shared packages"
+else
+    bad "apt could not install the gtk2-$FLAVOR i386 packages"
+    tail -n 20 "$REPORT_DIR/install.log" | tee -a "$R"
+fi
+check "stock GTK2:i386 was replaced" bash -c \
+    "! dpkg-query -W -f='\${Status}' libgtk2.0-0:i386 2>/dev/null | grep -q 'install ok installed'"
+check "stock GTK2:amd64 remains installed" bash -c \
+    "dpkg-query -W -f='\${Status}' libgtk2.0-0:amd64 2>/dev/null | grep -q 'install ok installed'"
+check "gtk2-$FLAVOR library is installed for i386" dpkg-query -W "libgtk2-$FLAVOR-0:i386"
+LIBFILE="$(readlink -f "$(ldd "$WORK/smoke-i386" | awk '/libgtk-x11-2.0/{print $3}')")"
+say "32-bit test program loads: \`$LIBFILE\`"
+check "loaded GTK2 library belongs to gtk2-$FLAVOR:i386" \
+    bash -c "dpkg -S '$LIBFILE' | grep -q '^libgtk2-$FLAVOR-0:i386:'"
+run_smoke "$WORK/smoke-i386" "same 32-bit program with gtk2-$FLAVOR:i386"
+check "dpkg is consistent" dpkg --audit
+check "apt has nothing broken" apt-get check
+
+step "Restore the distro's GTK2:i386"
+if apt-get install -y libgtk2.0-0:i386 >"$REPORT_DIR/revert.log" 2>&1; then
+    ok "stock GTK2:i386 restored"
+else
+    bad "restoring stock GTK2:i386"
+    tail -n 20 "$REPORT_DIR/revert.log" | tee -a "$R"
+fi
+check "gtk2-$FLAVOR library:i386 was removed" bash -c \
+    "! dpkg-query -W -f='\${Status}' libgtk2-$FLAVOR-0:i386 2>/dev/null | grep -q 'install ok installed'"
+run_smoke "$WORK/smoke-i386" "same 32-bit program after restoring stock GTK2"
+check "dpkg is consistent after restore" dpkg --audit
+
+step "Result"
+if [ "$FAILS" = 0 ]; then say "all checks passed"; else say "**$FAILS check(s) failed**"; fi
+exit "$(( FAILS > 0 ))"

@@ -9,6 +9,7 @@
 #   GTK2NG_REF  branch, tag or commit      (default: master)
 #   FLAVOR      ng (the mirror of Devuan's gtk2-ng) or king (the fork's own changes); names the packages
 #   NG_REV      revision of the same source (1, 2, ...; gives ...-1ng1, ...-1ng2)
+#   BUILD_ARCH  package architecture (default: native; i386 is currently tested on Ubuntu 22.04)
 #   REPORT_DIR  where the report goes      (default: ./gtk2ng-report)
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -17,6 +18,7 @@ GTK2NG_URL="${GTK2NG_URL:-https://github.com/kiyoshispreclerg/gtk2-ng.git}"
 GTK2NG_REF="${GTK2NG_REF:-master}"
 FLAVOR="${FLAVOR:-ng}"
 NG_REV="${NG_REV:-1}"
+BUILD_ARCH="${BUILD_ARCH:-$(dpkg --print-architecture)}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPORT_DIR="$(realpath -m "${REPORT_DIR:-$PWD/gtk2ng-report}")"
 WORK="${WORK:-$PWD/gtk2ng-work}"
@@ -36,8 +38,12 @@ code() { say '```'; cat >> "$R"; say '```'; }   # stdin into a code block of the
 
 step "Target: $TARGET ($PRETTY_NAME)"
 say "gtk2-ng: $GTK2NG_URL @ $GTK2NG_REF"
+say "package architecture: \`$BUILD_ARCH\`"
 
 step "Tools and deb-src"
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    dpkg --add-architecture "$BUILD_ARCH"
+fi
 for f in /etc/apt/sources.list.d/*.sources; do
     [ -e "$f" ] && sed -i 's/^Types: deb$/Types: deb deb-src/' "$f"
 done
@@ -50,6 +56,10 @@ if apt-get install -y -qq --no-install-recommends \
     build-essential dpkg-dev devscripts fakeroot git ca-certificates patch \
     autoconf automake libtool pkg-config gettext debhelper dh-autoreconf python3 >/dev/null
 then say "ok"; else say "FAILED installing tools"; fi
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    if apt-get install -y -qq --no-install-recommends "crossbuild-essential-$BUILD_ARCH" >/dev/null
+    then say "cross compiler for $BUILD_ARCH: ok"; else say "FAILED installing cross compiler for $BUILD_ARCH"; fi
+fi
 
 step "Stock gtk+2.0 source package"
 cd "$WORK" || exit 1
@@ -71,7 +81,7 @@ fi
 step "Stock binaries (to compare against)"
 mkdir -p stock-bin && cd stock-bin || exit 1
 while read -r p; do
-    if apt-get download -qq "$p" 2>/dev/null; then echo "downloaded $p" >> "$R"; fi
+    if apt-get download -qq "$p:$BUILD_ARCH" 2>/dev/null; then echo "downloaded $p:$BUILD_ARCH" >> "$R"; fi
 done < <(grep -E '^Package:' ../stock/debian/control 2>/dev/null | awk '{print $2}')
 cd "$WORK" || exit 1
 find stock-bin -name '*.deb' -printf '%f\n' | sort | code
@@ -111,12 +121,12 @@ if [ -n "$STOCK_VER" ]; then
 fi
 
 step "Build dependencies"
-if apt-get build-dep -y -qq gtk+2.0 >/dev/null 2>&1; then say "stock build-deps: ok"
+if apt-get build-dep -a "$BUILD_ARCH" -y -qq gtk+2.0 >/dev/null 2>&1; then say "stock build-deps ($BUILD_ARCH): ok"
 else say "FAILED: apt-get build-dep gtk+2.0"; fi
 # gtk2-ng needs fribidi; list what its configure asks for beyond the stock list
 say "gtk2-ng configure.ac requirements:"
 grep -nE 'PKG_CHECK_MODULES|_required_version=|AM_PATH|--with-|--enable-' ng/configure.ac | grep -ciE 'fribidi' | sed 's/^/fribidi mentions: /' | code
-if apt-get install -y -qq libfribidi-dev >/dev/null 2>&1; then say "libfribidi-dev: ok"; else say "FAILED: libfribidi-dev"; fi
+if apt-get install -y -qq "libfribidi-dev:$BUILD_ARCH" >/dev/null 2>&1; then say "libfribidi-dev:$BUILD_ARCH: ok"; else say "FAILED: libfribidi-dev:$BUILD_ARCH"; fi
 
 step "Build gtk2-ng with the distro's debian/ directory"
 # Version: <upstream>+git<date of the commit>-1<flavor><N>~<target>, e.g.
@@ -140,7 +150,7 @@ if [ -n "$STOCK_VER" ]; then
       # tree does not (first run: only dh_install of libgtk2.0-doc/libgail-doc failed): skip them
       # New symbols in libgtk2.0-0 are only reported (the check level is 4 in the distro's
       # rules, which fails the build): the diff stays in build.log, and it is the ABI result
-      DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc" dpkg-buildpackage -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
+      DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc" dpkg-buildpackage -a "$BUILD_ARCH" -b -uc -us -d >"$REPORT_DIR/build.log" 2>&1 )
     BUILD_RC=$?
     say "dpkg-buildpackage exit code: $BUILD_RC (full log: build.log)"
     [ "$BUILD_RC" = 0 ] || RC=1

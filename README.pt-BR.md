@@ -16,7 +16,8 @@ compilado no GitHub para cada alvo, assinado e servido pelo GitHub Pages.
 | Debian 12<br>Devuan 5 (Daedalus) | `bookworm` |
 | Debian 13<br>Devuan 6 (Excalibur)<br>LMDE 7 | `trixie` |
 
-Arquitetura: `amd64`.
+Arquitetura: `amd64`; o GTK2-ng também tem pacote `i386` para sistemas Ubuntu
+22.04 (Jammy) com multilib.
 
 ## Como usar
 

@@ -4,7 +4,7 @@ Origin: kiyoshi-packages
 Label: kiyoshi-packages
 Codename: jammy
 Suite: jammy
-Architectures: amd64
+Architectures: amd64 i386
 Components: main stable beta
 Description: Pacotes do Kiyoshi para Ubuntu 22.04
 SignWith: @KEYID@

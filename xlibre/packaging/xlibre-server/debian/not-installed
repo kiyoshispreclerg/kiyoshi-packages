@@ -4,3 +4,4 @@ main/usr/share/doc/xorg-server/Xserver-DTrace.pdf.db
 udeb/usr/share/doc/xorg-server/Xserver-DTrace.html
 udeb/usr/share/doc/xorg-server/Xserver-DTrace.html.db
 udeb/usr/share/doc/xorg-server/Xserver-DTrace.pdf.db
+udeb/usr/share/xorg-server/abi/*

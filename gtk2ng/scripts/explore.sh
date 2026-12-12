@@ -121,7 +121,7 @@ if [ -n "$STOCK_VER" ]; then
 fi
 
 step "Build dependencies"
-if apt-get build-dep -a "$BUILD_ARCH" -y -qq gtk+2.0 >"$REPORT_DIR/build-dep.log" 2>&1; then
+if apt-get build-dep -a "$BUILD_ARCH" -y gtk+2.0 >"$REPORT_DIR/build-dep.log" 2>&1; then
     say "stock build-deps ($BUILD_ARCH): ok"
 else
     say "FAILED: apt-get build-dep gtk+2.0"

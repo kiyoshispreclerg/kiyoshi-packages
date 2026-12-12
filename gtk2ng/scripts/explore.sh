@@ -179,10 +179,12 @@ for field in ("Build-Depends", "Build-Depends-Arch"):
 print("\n".join(sorted(packages)))
 PY
     )
+    say "target development dependencies ($BUILD_ARCH):"
+    printf '%s\n' "${TARGET_DEV_DEPS[@]}" | code
     if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] \
-        && apt-get install -y -qq --no-install-recommends "${TARGET_DEV_DEPS[@]}" \
+        && apt-get install -y --no-install-recommends "${TARGET_DEV_DEPS[@]}" \
             >"$REPORT_DIR/target-deps.log" 2>&1; then
-        say "target development dependencies ($BUILD_ARCH): \`${TARGET_DEV_DEPS[*]}\`"
+        say "target development dependencies ($BUILD_ARCH): ok"
     else
         say "FAILED installing target development dependencies ($BUILD_ARCH)"
         tail -n 30 "$REPORT_DIR/target-deps.log" | code

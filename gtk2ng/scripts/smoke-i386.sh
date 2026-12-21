@@ -38,8 +38,9 @@ if apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 else
     bad "installing amd64 GTK2 and i386 development/runtime libraries"
 fi
+read -r -a GTK_FLAGS <<<"$(pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0)"
 if gcc -m32 -o "$WORK/smoke-i386" "$HERE/smoke/smoke.c" \
-    $(pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0) >>"$REPORT_DIR/smoke.log" 2>&1; then
+    "${GTK_FLAGS[@]}" >>"$REPORT_DIR/smoke.log" 2>&1; then
     ok "32-bit GTK2 smoke program compiled"
 else
     bad "compiling the 32-bit GTK2 smoke program"

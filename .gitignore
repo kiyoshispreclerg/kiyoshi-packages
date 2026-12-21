@@ -6,3 +6,4 @@ site/
 *.key
 *.asc
 !kiyoshi-packages.asc
+PATCH.patch

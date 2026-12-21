@@ -130,10 +130,14 @@ def main():
         old_names, tmpl = entry
         new = newname(tmpl)
         version = get(fields, "Version")
-        if get(fields, "Architecture") == "i386":
-            # The stock amd64 GTK2 package may remain installed. Shared docs and
-            # lintian overrides have identical paths across architectures, so keep
-            # those files only in the native package.
+        if get(fields, "Architecture") != "all":
+            # The stock package of the other architecture may remain installed
+            # (amd64 gtk2-ng next to stock i386, or the reverse). Shared docs
+            # and lintian overrides have identical paths across architectures
+            # but different contents, and Conflicts/Replaces are scoped to this
+            # architecture, so dpkg refuses to overwrite the other arch's copy.
+            # Drop them from every arch-specific package; the arch:all common
+            # packages keep theirs.
             for rel in (os.path.join("usr/share/doc", pkg),
                         os.path.join("usr/share/lintian/overrides", pkg)):
                 path = os.path.join(d, rel)

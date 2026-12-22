@@ -97,6 +97,18 @@ sudo apt install gtk2-ng
 sudo apt install libgtk2.0-0 libgtk2.0-common libgtk2.0-bin
 ```
 
+On a multilib system (i386 GTK2 installed), switch both architectures in
+the same command. Installing only the amd64 side leaves the other
+architecture's gtk2-ng/gtk2-king in place, and dpkg then refuses the new
+library because the old one provides and conflicts the distribution's
+package name across architectures:
+
+```sh
+sudo apt install gtk2-king libgtk2-king-0:i386 libgail-king-18:i386
+# likewise for gtk2-ng; and to go back, name both architectures too:
+sudo apt install libgtk2.0-0 libgtk2.0-0:i386 libgail18 libgail18:i386
+```
+
 The versions look like `2.24.33+git20260903-1ng1~ubuntu24.04`: the date is the
 one of the gtk2-ng commit they were built from.
 

@@ -254,6 +254,18 @@ def main():
             present[o] = n
     runtime = sorted({n for n, (old, _v, _f) in built.items() if any(o in META_RUNTIME for o in old)})
     gir = sorted(n for n, (old, _v, _f) in built.items() if "gir1.2-gtk-2.0" in old)
+    # On a multilib system the i386 libraries must switch in the same
+    # transaction as the amd64 ones: leaving the other architecture's stock
+    # or other-flavor library in place makes dpkg refuse the new one, which
+    # provides and conflicts the distro's name across architectures.
+    # Recommend the i386 runtime so a plain "apt install gtk2-<flavor>"
+    # pulls it where i386 is enabled; where it is not, the recommendation
+    # is simply not installable and apt skips it. Only Multi-Arch: same
+    # packages can sit on both architectures (bin is foreign, common is
+    # shared already).
+    runtime_i386 = sorted(n for n in runtime
+                          if get(built[n][2], "Architecture") != "all"
+                          and get(built[n][2], "Multi-Arch") == "same")
     suggests = sorted(n for n, (old, _v, _f) in built.items()
                       if any(o in ("libgtk2.0-dev", "libgail-dev", "gtk2.0-examples") for o in old))
     md = os.path.join(work, meta, "DEBIAN")
@@ -261,7 +273,8 @@ def main():
     c = [("Package", meta), ("Source", meta), ("Version", version), ("Architecture", "all"), ("Section", "libs"),
          ("Priority", "optional"), ("Maintainer", MAINTAINER),
          ("Depends", ", ".join("%s (= %s)" % (n, version) for n in runtime)),
-         ("Recommends", ", ".join("%s (= %s)" % (n, version) for n in gir)),
+         ("Recommends", ", ".join(["%s (= %s)" % (n, version) for n in gir]
+                                  + ["%s:i386 (= %s)" % (n, version) for n in runtime_i386])),
          ("Suggests", ", ".join(suggests)),
          ("Conflicts", "gtk2-ng" if F == "king" else ""),
          ("Provides", "gtk2-ng" if F == "king" else ""),

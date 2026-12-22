@@ -153,6 +153,18 @@ def main():
                 continue
             out = []
             for dep in split_deps(val):
+                if fld in ("Breaks", "Conflicts", "Replaces"):
+                    # A name of the set that is not a real package in this
+                    # target (e.g. libgtk2.0-0 where the stock package is the
+                    # t64 one) only exists as a virtual Provides of the stock
+                    # package, on every architecture: breaking/conflicting it,
+                    # even architecture-qualified, also hits the other
+                    # architecture's stock package. Drop those entries; the
+                    # real stock name is conflicted below.
+                    first = dep.split("|")[0].strip()
+                    m0 = re.match(r"^([a-z0-9][a-z0-9+.\-]*)", first)
+                    if m0 and m0.group(1) in replaceable and m0.group(1) not in available:
+                        continue
                 alts = []
                 for alt in dep.split("|"):
                     alt = alt.strip()
@@ -195,7 +207,11 @@ def main():
         provides += ["%s (= %s)" % (n, version) for n in others]
         put(fields, "Provides", ", ".join(provides), after="Depends")
         arch = get(fields, "Architecture")
-        stock_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in stock]
+        # Only conflict/replace names that are real packages in this target:
+        # the others are virtual names the stock package provides on every
+        # architecture, and conflicting them blocks the other architecture.
+        stock_replaced = [n if arch == "all" else "%s:%s" % (n, arch)
+                          for n in stock if n in available]
         others_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in others]
         for fld in ("Conflicts", "Replaces"):
             cur = split_deps(get(fields, fld) or "")

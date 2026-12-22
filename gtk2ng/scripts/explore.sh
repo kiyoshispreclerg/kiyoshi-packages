@@ -242,6 +242,28 @@ PY
         fi
     fi
 fi
+# Installing the i386 dependencies can remove native build tools (on Ubuntu
+# 24.04 the i386 gir packages conflict with the native ones and apt removes
+# gnome-pkg-tools, devscripts, dh-python, gtk-doc-tools, gobject-introspection
+# and the native libglib2.0-dev along the way). Put back whatever the build
+# needs natively; losing i386 gir packages in exchange is fine, they are not
+# built or used in the cross-build.
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    missing=()
+    for tool in gnome-pkg-tools devscripts dh-python gtk-doc-tools \
+            gobject-introspection libgirepository1.0-dev libglib2.0-dev; do
+        dpkg-query -W -f='${Status}' "$tool" 2>/dev/null | grep -q 'install ok installed' \
+            || missing+=("$tool")
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+        say "reinstalling native build tools removed by the $BUILD_ARCH dependencies: ${missing[*]}"
+        apt-get install -y --no-install-recommends "${missing[@]}" \
+            >"$REPORT_DIR/native-tools.log" 2>&1 \
+            && say "native build tools: ok" \
+            || { say "FAILED reinstalling native build tools"; tail -n 20 "$REPORT_DIR/native-tools.log" | code; RC=1; }
+    fi
+fi
+
 step "Build gtk2-ng with the distro's debian/ directory"
 # Version: <upstream>+git<date of the commit>-1<flavor><N>~<target>, e.g.
 # 2.24.33+git20261105-1ng1~ubuntu22.04 (the date, not the hash: it sorts)

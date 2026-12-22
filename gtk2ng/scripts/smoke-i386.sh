@@ -95,11 +95,15 @@ check "test binary is ELF32" bash -c \
 run_smoke "$WORK/smoke-i386" "baseline program with stock GTK2:i386"
 
 step "Replace stock GTK2:i386"
+# Ask for the amd64 stock library in the same transaction: without it apt
+# happily removes it when the shared common package is replaced, even though
+# the new common provides the stock name at the stock version. A multilib
+# user installing only the i386 packages must keep their amd64 GTK2.
 mapfile -t NG < <(find "$DEBS" -maxdepth 1 \( -name '*_i386.deb' -o -name '*_all.deb' \) \
     ! -name "gtk2-${FLAVOR}_*_all.deb" ! -name '*dbgsym*' | sort)
 if [ "${#NG[@]}" = 0 ]; then
     bad "no gtk2-$FLAVOR i386 packages in $DEBS"
-elif apt-get install -y "${NG[@]}" >"$REPORT_DIR/install.log" 2>&1; then
+elif apt-get install -y "${NG[@]}" "$STOCKLIB:amd64" >"$REPORT_DIR/install.log" 2>&1; then
     ok "apt installed ${#NG[@]} i386/shared packages"
 else
     bad "apt could not install the gtk2-$FLAVOR i386 packages"

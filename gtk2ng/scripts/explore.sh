@@ -182,6 +182,24 @@ PY
     )
     say "target development dependencies ($BUILD_ARCH):"
     printf '%s\n' "${TARGET_DEV_DEPS[@]}" | code
+    # Ubuntu 24.04 has libglib2.0-dev:i386 but not the tool packages it depends
+    # on (libglib2.0-dev-bin:i386, -linux:i386), so the whole install fails and
+    # no target dependency lands. The tools themselves run natively (installed
+    # by build-dep above); empty dummy packages of the right version satisfy apt.
+    GLIB_DEV_VER="$(apt-cache show "libglib2.0-dev:$BUILD_ARCH" 2>/dev/null | awk '/^Version:/{print $2; exit}')"
+    if [ -n "$GLIB_DEV_VER" ]; then
+        for tool in libglib2.0-dev-bin libglib2.0-dev-bin-linux; do
+            if ! apt-cache show "$tool:$BUILD_ARCH" 2>/dev/null | grep -q "^Architecture: $BUILD_ARCH$"; then
+                dummy="$WORK/dummy-$tool"
+                mkdir -p "$dummy/DEBIAN"
+                printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:%s can install; tools run natively\n' \
+                    "$tool" "$GLIB_DEV_VER" "$BUILD_ARCH" "$BUILD_ARCH" > "$dummy/DEBIAN/control"
+                dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >/dev/null
+                dpkg -i "$WORK/$tool-dummy.deb" >/dev/null 2>&1
+                say "dummy $tool:$BUILD_ARCH $GLIB_DEV_VER installed (not in this suite)"
+            fi
+        done
+    fi
     if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] \
         && apt-get install -y --no-install-recommends "${TARGET_DEV_DEPS[@]}" \
             >"$REPORT_DIR/target-deps.log" 2>&1; then

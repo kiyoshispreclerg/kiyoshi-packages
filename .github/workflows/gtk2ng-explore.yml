@@ -79,9 +79,12 @@ jobs:
                   name: ${{ matrix.artifact }}
                   path: report/
 
-    # Installs the packages the previous job built over the distro's own GTK2, in a
-    # clean container of the same target, and runs a GTK2 program before, during and
-    # after (gtk2ng/scripts/smoke.sh). Fails if any check fails.
+    # Installs both architectures' packages together over the distro's
+    # multilib GTK2, in a clean container of the target, and runs 64-bit and
+    # 32-bit GTK2 programs before, during and after
+    # (gtk2ng/scripts/smoke-multilib.sh). One job per target: testing each
+    # architecture alone misses conflicts between them. Fails if any check
+    # fails.
     smoke:
         needs: explore
         runs-on: ubuntu-24.04
@@ -90,16 +93,11 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: amd64, artifact: gtk2ng-ubuntu22.04 }
-                    - { image: 'ubuntu:22.04', target: ubuntu22.04, arch: i386, artifact: gtk2ng-ubuntu22.04-i386 }
-                    - { image: 'ubuntu:24.04', target: ubuntu24.04, arch: amd64, artifact: gtk2ng-ubuntu24.04 }
-                    - { image: 'ubuntu:24.04', target: ubuntu24.04, arch: i386, artifact: gtk2ng-ubuntu24.04-i386 }
-                    - { image: 'ubuntu:26.04', target: ubuntu26.04, arch: amd64, artifact: gtk2ng-ubuntu26.04 }
-                    - { image: 'ubuntu:26.04', target: ubuntu26.04, arch: i386, artifact: gtk2ng-ubuntu26.04-i386 }
-                    - { image: 'debian:12', target: debian12, arch: amd64, artifact: gtk2ng-debian12 }
-                    - { image: 'debian:12', target: debian12, arch: i386, artifact: gtk2ng-debian12-i386 }
-                    - { image: 'debian:13', target: debian13, arch: amd64, artifact: gtk2ng-debian13 }
-                    - { image: 'debian:13', target: debian13, arch: i386, artifact: gtk2ng-debian13-i386 }
+                    - { image: 'ubuntu:22.04', target: ubuntu22.04 }
+                    - { image: 'ubuntu:24.04', target: ubuntu24.04 }
+                    - { image: 'ubuntu:26.04', target: ubuntu26.04 }
+                    - { image: 'debian:12', target: debian12 }
+                    - { image: 'debian:13', target: debian13 }
         container:
             image: ${{ matrix.image }}
         steps:
@@ -110,24 +108,25 @@ jobs:
                   cd repo && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q "$GITHUB_SHA"
             - uses: actions/download-artifact@v4
               with:
-                  name: ${{ matrix.artifact }}
+                  name: gtk2ng-${{ matrix.target }}
                   path: debs
+            - uses: actions/download-artifact@v4
+              with:
+                  name: gtk2ng-${{ matrix.target }}-i386
+                  path: debs-i386
             - name: Smoke test
               run: |
-                  export FLAVOR="${{ inputs.flavor }}" BUILD_ARCH="${{ matrix.arch }}"
-                  export DEBS="$PWD/debs" REPORT_DIR="$PWD/smoke-report"
-                  if [ "$BUILD_ARCH" = i386 ]; then
-                      repo/gtk2ng/scripts/smoke-i386.sh || rc=$?
-                  else
-                      repo/gtk2ng/scripts/smoke.sh || rc=$?
-                  fi
+                  export FLAVOR="${{ inputs.flavor }}"
+                  export DEBS="$PWD/debs" DEBS_I386="$PWD/debs-i386"
+                  export REPORT_DIR="$PWD/smoke-report"
+                  repo/gtk2ng/scripts/smoke-multilib.sh || rc=$?
                   rc="${rc:-0}"
                   cat smoke-report/summary.md >> "$GITHUB_STEP_SUMMARY"
                   exit $rc
             - uses: actions/upload-artifact@v4
               if: always()
               with:
-                  name: gtk2ng-smoke-${{ matrix.target }}-${{ matrix.arch }}
+                  name: gtk2ng-smoke-${{ matrix.target }}
                   path: smoke-report/
 
     release:

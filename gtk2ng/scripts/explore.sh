@@ -6,7 +6,7 @@
 # everything that has to be handled for the target.
 #
 #   GTK2NG_URL  git URL of gtk2-ng        (default: Kiyoshi's fork, whose master mirrors Devuan's)
-#   GTK2NG_REF  branch, tag or commit      (default: master)
+#   GTK2NG_REF  branch, tag or commit      (default: master for ng, x-density for king)
 #   FLAVOR      ng (the mirror of Devuan's gtk2-ng) or king (the fork's own changes); names the packages
 #   NG_REV      revision of the same source (1, 2, ...; gives ...-1ng1, ...-1ng2)
 #   BUILD_ARCH  package architecture (default: native; i386 cross-builds for multilib)
@@ -15,8 +15,16 @@ set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 GTK2NG_URL="${GTK2NG_URL:-https://github.com/kiyoshispreclerg/gtk2-ng.git}"
-GTK2NG_REF="${GTK2NG_REF:-master}"
 FLAVOR="${FLAVOR:-ng}"
+# The flavor is only the package naming; the source is the ref. Default the
+# ref from the flavor so king cannot silently build the ng source (master)
+# under king package names, or the other way round.
+if [ -z "${GTK2NG_REF:-}" ]; then
+    case "$FLAVOR" in
+        king) GTK2NG_REF=x-density ;;
+        *)    GTK2NG_REF=master ;;
+    esac
+fi
 NG_REV="${NG_REV:-1}"
 BUILD_ARCH="${BUILD_ARCH:-$(dpkg --print-architecture)}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,7 +45,7 @@ step() { printf '\n==== %s\n' "$*"; say ""; say "## $*"; }
 code() { say '```'; cat >> "$R"; say '```'; }   # stdin into a code block of the report
 
 step "Target: $TARGET ($PRETTY_NAME)"
-say "gtk2-ng: $GTK2NG_URL @ $GTK2NG_REF"
+say "gtk2-ng: $GTK2NG_URL @ $GTK2NG_REF (flavor: $FLAVOR)"
 say "package architecture: \`$BUILD_ARCH\`"
 
 step "Tools and deb-src"

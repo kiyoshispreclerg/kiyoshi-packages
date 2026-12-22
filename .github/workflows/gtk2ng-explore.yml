@@ -12,7 +12,7 @@ on:
     workflow_dispatch:
         inputs:
             ref:
-                description: 'gtk2-ng branch, tag or commit; empty = master (gtk2-ng); x-density, later king'
+                description: 'gtk2-ng branch, tag or commit; empty = the flavor branch (master for ng, x-density for king)'
                 required: false
             flavor:
                 description: 'ng (the mirror of Devuan, packages gtk2-ng) or king (the changes of the Kiyoshi fork, gtk2-king)'

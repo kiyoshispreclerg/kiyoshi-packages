@@ -218,6 +218,13 @@ if [ -n "$STOCK_VER" ]; then
     # gtk2-ng carries an old debian/ of its own (gtk+-cvs, 1998): replace it
     rm -rf ng/debian
     cp -a stock/debian ng/debian
+    if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+        # The gir package is not built for the cross architecture (the dev
+        # package keeps depending on the distro's), but dh_girepository still
+        # scans the .gir files in the dev package and fails the build when it
+        # cannot find the typelibs in a package being built (Debian 13).
+        printf '\noverride_dh_girepository:\n' >> ng/debian/rules
+    fi
     CROSS_ENV=()
     if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
         HOST_GNU_TYPE="$(dpkg-architecture -a "$BUILD_ARCH" -qDEB_HOST_GNU_TYPE)"

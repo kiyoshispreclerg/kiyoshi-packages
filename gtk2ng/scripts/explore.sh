@@ -265,10 +265,14 @@ if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
     done
     if [ "${#missing[@]}" -gt 0 ]; then
         say "reinstalling native build tools removed by the $BUILD_ARCH dependencies: ${missing[*]}"
-        apt-get install -y --no-install-recommends "${missing[@]}" \
-            >"$REPORT_DIR/native-tools.log" 2>&1 \
-            && say "native build tools: ok" \
-            || { say "FAILED reinstalling native build tools"; tail -n 20 "$REPORT_DIR/native-tools.log" | code; RC=1; }
+        if apt-get install -y --no-install-recommends "${missing[@]}" \
+            >"$REPORT_DIR/native-tools.log" 2>&1; then
+            say "native build tools: ok"
+        else
+            say "FAILED reinstalling native build tools"
+            tail -n 20 "$REPORT_DIR/native-tools.log" | code
+            RC=1
+        fi
     fi
 fi
 

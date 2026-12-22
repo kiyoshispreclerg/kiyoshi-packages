@@ -97,8 +97,9 @@ else
 fi
 check "test binary is ELF32" bash -c \
     "readelf -h '$WORK/smoke-i386' | grep -q 'Class:.*ELF32'"
+read -r -a GTK_FLAGS_AMD64 <<<"$(env -u PKG_CONFIG_LIBDIR pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0)"
 if gcc -o "$WORK/smoke-amd64" "$HERE/smoke/smoke.c" \
-    $(env -u PKG_CONFIG_LIBDIR pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0) >>"$REPORT_DIR/smoke.log" 2>&1; then
+    "${GTK_FLAGS_AMD64[@]}" >>"$REPORT_DIR/smoke.log" 2>&1; then
     ok "64-bit GTK2 smoke program compiled"
 else
     bad "compiling the 64-bit GTK2 smoke program"

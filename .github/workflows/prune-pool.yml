@@ -12,7 +12,7 @@ on:
                 default: true
             keep:
                 description: Versions to keep per package
-                default: '2'
+                default: '1'
 
 permissions:
     contents: write   # delete assets of the pool Release

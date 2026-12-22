@@ -1,5 +1,5 @@
 #!/bin/bash
-# Keep only the newest KEEP versions (default 2) of each package in the `pool`
+# Keep only the newest KEEP versions (default 1) of each package in the `pool`
 # Release; delete the older assets. A GitHub Release holds at most 1000 assets,
 # and publish.sh only uses the newest version anyway. Run it before uploading
 # (a full pool refuses the upload) and after.
@@ -12,7 +12,7 @@
 set -euo pipefail
 
 self="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY (owner/name) not set}"
-keep="${KEEP:-2}"
+keep="${KEEP:-1}"
 
 gh release view pool -R "$self" >/dev/null 2>&1 || { echo "prune-pool: no pool Release yet"; exit 0; }
 rid="$(gh api "repos/$self/releases/tags/pool" --jq .id)"

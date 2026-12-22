@@ -282,6 +282,10 @@ if [ -n "$STOCK_VER" ]; then
         # scans the .gir files in the dev package and fails the build when it
         # cannot find the typelibs in a package being built (Debian 13).
         printf '\noverride_dh_girepository:\n' >> ng/debian/rules
+        # The doc packages are not built either, but Ubuntu 24.04's rules make
+        # dh_install-indep depend on debian/*.devhelp files that clean deletes
+        # and nothing regenerates without the doc build.
+        sed -i 's| debian/gtk-faq.devhelp debian/gtk-tutorial.devhelp||' ng/debian/rules
     fi
     CROSS_ENV=()
     if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then

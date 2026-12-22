@@ -9,7 +9,7 @@
 #   GTK2NG_REF  branch, tag or commit      (default: master)
 #   FLAVOR      ng (the mirror of Devuan's gtk2-ng) or king (the fork's own changes); names the packages
 #   NG_REV      revision of the same source (1, 2, ...; gives ...-1ng1, ...-1ng2)
-#   BUILD_ARCH  package architecture (default: native; i386 is currently tested on Ubuntu 22.04)
+#   BUILD_ARCH  package architecture (default: native; i386 cross-builds for multilib)
 #   REPORT_DIR  where the report goes      (default: ./gtk2ng-report)
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive

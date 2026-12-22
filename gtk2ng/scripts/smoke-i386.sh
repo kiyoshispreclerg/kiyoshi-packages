@@ -1,6 +1,7 @@
 #!/bin/bash
-# Verify that the Jammy i386 packages replace the distro's multilib GTK2 without
+# Verify that the i386 packages replace the distro's multilib GTK2 without
 # disturbing its amd64 GTK2, and that an existing 32-bit GTK2 program still runs.
+# Runs in a container of the target being tested, whichever it is.
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -29,10 +30,19 @@ run_smoke() {
     else bad "$2 (exit $rc): $(tail -n 3 <<<"$out" | tr '\n' ' ')"; fi
 }
 
-step "Ubuntu 22.04 multilib GTK2 baseline"
+. /etc/os-release
+step "$PRETTY_NAME multilib GTK2 baseline"
 dpkg --add-architecture i386
-if apt-get update -qq && apt-get install -y -qq --no-install-recommends \
-    gcc-multilib pkg-config xvfb xauth libgtk2.0-0:amd64 libgtk2.0-dev:i386 \
+apt-get update -qq
+# Ubuntu 24.04/26.04 and Debian 13 renamed the library for the 64-bit time_t
+# transition; Ubuntu 22.04 and Debian 12 keep the old name
+if apt-cache show libgtk2.0-0t64:amd64 >/dev/null 2>&1; then
+    STOCKLIB=libgtk2.0-0t64
+else
+    STOCKLIB=libgtk2.0-0
+fi
+if apt-get install -y -qq --no-install-recommends \
+    gcc-multilib pkg-config xvfb xauth "$STOCKLIB:amd64" libgtk2.0-dev:i386 \
     >"$REPORT_DIR/apt.log" 2>&1; then
     ok "amd64 GTK2 and i386 development/runtime libraries installed"
 else
@@ -60,10 +70,10 @@ else
     bad "apt could not install the gtk2-$FLAVOR i386 packages"
     tail -n 20 "$REPORT_DIR/install.log" | tee -a "$R"
 fi
-check "stock GTK2:i386 was replaced" bash -c \
-    "! dpkg-query -W -f='\${Status}' libgtk2.0-0:i386 2>/dev/null | grep -q 'install ok installed'"
-check "stock GTK2:amd64 remains installed" bash -c \
-    "dpkg-query -W -f='\${Status}' libgtk2.0-0:amd64 2>/dev/null | grep -q 'install ok installed'"
+check "stock $STOCKLIB:i386 was replaced" bash -c \
+    "! dpkg-query -W -f='\${Status}' '$STOCKLIB:i386' 2>/dev/null | grep -q 'install ok installed'"
+check "stock $STOCKLIB:amd64 remains installed" bash -c \
+    "dpkg-query -W -f='\${Status}' '$STOCKLIB:amd64' 2>/dev/null | grep -q 'install ok installed'"
 check "gtk2-$FLAVOR library is installed for i386" dpkg-query -W "libgtk2-$FLAVOR-0:i386"
 LIBFILE="$(readlink -f "$(ldd "$WORK/smoke-i386" | awk '/libgtk-x11-2.0/{print $3}')")"
 say "32-bit test program loads: \`$LIBFILE\`"
@@ -74,7 +84,7 @@ check "dpkg is consistent" dpkg --audit
 check "apt has nothing broken" apt-get check
 
 step "Restore the distro's GTK2:i386"
-if apt-get install -y libgtk2.0-0:i386 >"$REPORT_DIR/revert.log" 2>&1; then
+if apt-get install -y "$STOCKLIB:i386" >"$REPORT_DIR/revert.log" 2>&1; then
     ok "stock GTK2:i386 restored"
 else
     bad "restoring stock GTK2:i386"

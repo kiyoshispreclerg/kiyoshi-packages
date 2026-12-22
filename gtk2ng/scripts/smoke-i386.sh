@@ -41,12 +41,43 @@ if apt-cache show libgtk2.0-0t64:amd64 >/dev/null 2>&1; then
 else
     STOCKLIB=libgtk2.0-0
 fi
-if apt-get install -y -qq --no-install-recommends \
-    gcc-multilib pkg-config xvfb xauth "$STOCKLIB:amd64" libgtk2.0-dev:i386 \
-    >"$REPORT_DIR/apt.log" 2>&1; then
+install_baseline() {
+    apt-get install -y -qq --no-install-recommends \
+        gcc-multilib pkg-config xvfb xauth "$STOCKLIB:amd64" libgtk2.0-dev:i386 \
+        >"$REPORT_DIR/apt.log" 2>&1
+}
+if install_baseline; then
     ok "amd64 GTK2 and i386 development/runtime libraries installed"
 else
-    bad "installing amd64 GTK2 and i386 development/runtime libraries"
+    # Ubuntu 24.04 cannot install libglib2.0-dev:i386 (pulled in by
+    # libgtk2.0-dev:i386): it depends on libglib2.0-dev-bin:i386 and
+    # libglib2.0-dev-bin-linux:i386 at its exact version, dev-bin is
+    # Multi-Arch: foreign (so the i386 build cannot sit next to the native
+    # one) and -linux is only virtual, provided by dev-bin. Same fix as
+    # explore.sh: empty Architecture: all dummies of both tool packages at
+    # the right version, native tool files restored over them, then retry.
+    GLIB_DEV_VER="$(apt-cache show libglib2.0-dev:i386 2>/dev/null | awk '/^Version:/{print $2; exit}')"
+    if [ -n "$GLIB_DEV_VER" ]; then
+        for tool in libglib2.0-dev-bin libglib2.0-dev-bin-linux; do
+            ( cd "$WORK" && apt-get download -qq "$tool" >/dev/null 2>&1 )
+            dummy="$WORK/dummy-$tool"
+            mkdir -p "$dummy/DEBIAN"
+            printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:i386 can install; tools run natively\n' \
+                "$tool" "$GLIB_DEV_VER" > "$dummy/DEBIAN/control"
+            dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >/dev/null
+            dpkg -i "$WORK/$tool-dummy.deb" >/dev/null 2>&1
+            for deb in "$WORK"/"$tool"_*.deb; do
+                [ -e "$deb" ] && dpkg-deb -x "$deb" /
+            done
+            say "- dummy $tool:all $GLIB_DEV_VER installed (native tools restored)"
+        done
+    fi
+    if install_baseline; then
+        ok "amd64 GTK2 and i386 development/runtime libraries installed (after dummies)"
+    else
+        bad "installing amd64 GTK2 and i386 development/runtime libraries"
+        tail -n 20 "$REPORT_DIR/apt.log" | tee -a "$R"
+    fi
 fi
 read -r -a GTK_FLAGS <<<"$(pkg-config --cflags --libs gtk+-2.0 gtk+-unix-print-2.0)"
 if gcc -m32 -o "$WORK/smoke-i386" "$HERE/smoke/smoke.c" \

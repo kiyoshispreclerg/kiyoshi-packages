@@ -103,7 +103,7 @@ mapfile -t NG < <(find "$DEBS" -maxdepth 1 \( -name '*_i386.deb' -o -name '*_all
     ! -name "gtk2-${FLAVOR}_*_all.deb" ! -name '*dbgsym*' | sort)
 if [ "${#NG[@]}" = 0 ]; then
     bad "no gtk2-$FLAVOR i386 packages in $DEBS"
-elif apt-get install -y "${NG[@]}" "$STOCKLIB:amd64" >"$REPORT_DIR/install.log" 2>&1; then
+elif apt-get install -y --no-install-recommends "${NG[@]}" "$STOCKLIB:amd64" >"$REPORT_DIR/install.log" 2>&1; then
     ok "apt installed ${#NG[@]} i386/shared packages"
 else
     bad "apt could not install the gtk2-$FLAVOR i386 packages"

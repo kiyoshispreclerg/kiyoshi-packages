@@ -165,7 +165,17 @@ def main():
                             "(= %s)" % a.stock_ver,
                             rest,
                         )
-                    alts.append(rename.get(name, name) + (m.group(2) or "") + rest)
+                    qual = m.group(2) or ""
+                    if (fld in ("Breaks", "Conflicts", "Replaces")
+                            and name in replaceable and not qual
+                            and get(fields, "Architecture") != "all"):
+                        # Inherited from the distro packaging, e.g. the t64
+                        # library Breaks the pre-t64 name. Unqualified, it also
+                        # breaks the other architecture's stock package, which
+                        # provides that name: scope it to this architecture,
+                        # like the Conflicts/Replaces added below.
+                        qual = ":" + get(fields, "Architecture")
+                    alts.append(rename.get(name, name) + qual + rest)
                 out.append(" | ".join(alts))
             put(fields, fld, ", ".join(out))
 

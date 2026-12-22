@@ -110,14 +110,16 @@ run_smoke "$WORK/smoke-amd64" "baseline program with stock GTK2:amd64"
 step "Replace stock GTK2 on both architectures"
 mapfile -t NG < <(find "$DEBS" "$DEBS_I386" -maxdepth 1 -name '*.deb' \
     ! -name '*dbgsym*' | sort)
-# Multi-Arch: foreign packages (libgtk2-$FLAVOR-bin) exist for one
-# architecture only; the native one serves both, and asking apt for the
-# i386 one too makes the two conflict with each other.
+# Only Multi-Arch: same packages can sit on both architectures at once.
+# The others exist for one architecture only (libgtk2-$FLAVOR-bin is
+# foreign, gtk2-$FLAVOR-examples has no Multi-Arch at all), the native one
+# serves both, and asking apt for the i386 one too makes the two conflict
+# with each other.
 NG_KEEP=()
 for deb in "${NG[@]}"; do
     if [ "$(dpkg-deb -f "$deb" Architecture)" = i386 ] \
-        && [ "$(dpkg-deb -f "$deb" Multi-Arch)" = foreign ]; then
-        say "- skipping $(basename "$deb"): Multi-Arch foreign, native one serves both"
+        && [ "$(dpkg-deb -f "$deb" Multi-Arch)" != same ]; then
+        say "- skipping $(basename "$deb"): not Multi-Arch same, native one serves both"
         continue
     fi
     NG_KEEP+=("$deb")

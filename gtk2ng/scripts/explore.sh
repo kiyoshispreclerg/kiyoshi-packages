@@ -217,19 +217,20 @@ PY
         if [ -n "$GLIB_DEV_VER" ]; then
             for tool in libglib2.0-dev-bin libglib2.0-dev-bin-linux; do
                 ( cd "$WORK" && apt-get download -qq "$tool" >/dev/null 2>&1 )
-                dummy="$WORK/dummy-$tool"
-                mkdir -p "$dummy/DEBIAN"
-                chmod 755 "$dummy/DEBIAN"
-                printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:%s can install; tools run natively\n' \
-                    "$tool" "$GLIB_DEV_VER" "$BUILD_ARCH" > "$dummy/DEBIAN/control"
-                dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1
-                dpkg -i "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1 \
-                    || apt-get install -y --allow-downgrades "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1
+                for darch in "$(dpkg --print-architecture)" "$BUILD_ARCH"; do
+                    dummy="$WORK/dummy-$tool-$darch"
+                    mkdir -p "$dummy/DEBIAN"
+                    chmod 755 "$dummy/DEBIAN"
+                    printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMulti-Arch: same\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev can install; tools run natively\n' \
+                        "$tool" "$GLIB_DEV_VER" "$darch" > "$dummy/DEBIAN/control"
+                    dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy-$darch.deb" >>"$REPORT_DIR/dummy.log" 2>&1
+                    dpkg -i "$WORK/$tool-dummy-$darch.deb" >>"$REPORT_DIR/dummy.log" 2>&1
+                done
                 dpkg-query -W -f='${Package}:${Architecture} ${Version} ${Status}\n' "$tool" >>"$REPORT_DIR/dummy.log" 2>&1
                 for deb in "$WORK"/"$tool"_*.deb; do
                     [ -e "$deb" ] && dpkg-deb -x "$deb" /
                 done
-                say "dummy $tool:all $GLIB_DEV_VER installed (native tools restored)"
+                say "dummy $tool $GLIB_DEV_VER installed for both architectures (native tools restored)"
             done
         fi
         if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] && install_target_deps; then

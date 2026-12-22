@@ -62,10 +62,13 @@ else
             ( cd "$WORK" && apt-get download -qq "$tool" >/dev/null 2>&1 )
             dummy="$WORK/dummy-$tool"
             mkdir -p "$dummy/DEBIAN"
+            chmod 755 "$dummy/DEBIAN"
             printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:i386 can install; tools run natively\n' \
                 "$tool" "$GLIB_DEV_VER" > "$dummy/DEBIAN/control"
-            dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >/dev/null
-            dpkg -i "$WORK/$tool-dummy.deb" >/dev/null 2>&1
+            dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1
+            dpkg -i "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1 \
+                || apt-get install -y --allow-downgrades "$WORK/$tool-dummy.deb" >>"$REPORT_DIR/dummy.log" 2>&1
+            dpkg-query -W -f='${Package}:${Architecture} ${Version} ${Status}\n' "$tool" >>"$REPORT_DIR/dummy.log" 2>&1
             for deb in "$WORK"/"$tool"_*.deb; do
                 [ -e "$deb" ] && dpkg-deb -x "$deb" /
             done

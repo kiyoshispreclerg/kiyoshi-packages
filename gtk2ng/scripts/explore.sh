@@ -128,6 +128,20 @@ else
     tail -n 30 "$REPORT_DIR/build-dep.log" | code
     RC=1
 fi
+# gtk2-ng needs fribidi; list what its configure asks for beyond the stock list
+say "gtk2-ng configure.ac requirements:"
+grep -nE 'PKG_CHECK_MODULES|_required_version=|AM_PATH|--with-|--enable-' ng/configure.ac | grep -ciE 'fribidi' | sed 's/^/fribidi mentions: /' | code
+if apt-get install -y -qq "libfribidi-dev:$BUILD_ARCH" >/dev/null 2>&1; then say "libfribidi-dev:$BUILD_ARCH: ok"; else say "FAILED: libfribidi-dev:$BUILD_ARCH"; fi
+if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+    if apt-get install -y -qq --no-install-recommends libgtk2.0-bin >/dev/null 2>&1 \
+        && command -v gtk-update-icon-cache >/dev/null; then
+        say "native gtk-update-icon-cache: ok"
+    else
+        say "FAILED: installing native gtk-update-icon-cache"
+        RC=1
+    fi
+fi
+
 if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
     # Keep build tools (such as Python) native; only the -dev dependencies need the
     # target architecture, since apt-get build-dep -a incorrectly requests python3:i386.
@@ -183,21 +197,35 @@ PY
     say "target development dependencies ($BUILD_ARCH):"
     printf '%s\n' "${TARGET_DEV_DEPS[@]}" | code
     # Ubuntu 24.04 has libglib2.0-dev:i386 but not the tool packages it depends
-    # on (libglib2.0-dev-bin:i386, -linux:i386), so the whole install fails and
-    # no target dependency lands. The tools themselves run natively (installed
-    # by build-dep above); empty dummy packages of the right version satisfy apt.
+    # on (libglib2.0-dev-bin:i386, -linux:i386): there they are neither built
+    # for i386 nor Multi-Arch: foreign, so the whole install fails and no
+    # target dependency lands. Everywhere else the native package satisfies
+    # the dependency and no dummy must be installed: an i386 dummy replaces
+    # the native tool package and leaves apt broken. Where a dummy is needed,
+    # it replaces the native package too, so put the native tool files back
+    # afterwards (they are what actually runs). The dummy is Architecture: all
+    # so it satisfies both the native and the i386 libglib2.0-dev.
     GLIB_DEV_VER="$(apt-cache show "libglib2.0-dev:$BUILD_ARCH" 2>/dev/null | awk '/^Version:/{print $2; exit}')"
     if [ -n "$GLIB_DEV_VER" ]; then
         for tool in libglib2.0-dev-bin libglib2.0-dev-bin-linux; do
-            if ! apt-cache show "$tool:$BUILD_ARCH" 2>/dev/null | grep -q "^Architecture: $BUILD_ARCH$"; then
-                dummy="$WORK/dummy-$tool"
-                mkdir -p "$dummy/DEBIAN"
-                printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:%s can install; tools run natively\n' \
-                    "$tool" "$GLIB_DEV_VER" "$BUILD_ARCH" "$BUILD_ARCH" > "$dummy/DEBIAN/control"
-                dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >/dev/null
-                dpkg -i "$WORK/$tool-dummy.deb" >/dev/null 2>&1
-                say "dummy $tool:$BUILD_ARCH $GLIB_DEV_VER installed (not in this suite)"
+            native="$(apt-cache show "$tool" 2>/dev/null | awk 'BEGIN{RS=""} {print; exit}')"
+            if printf '%s\n' "$native" | grep -qE '^(Multi-Arch: foreign|Architecture: all)$'; then
+                continue
             fi
+            if apt-cache show "$tool:$BUILD_ARCH" 2>/dev/null | grep -q "^Architecture: $BUILD_ARCH$"; then
+                continue
+            fi
+            ( cd "$WORK" && apt-get download -qq "$tool" >/dev/null 2>&1 )
+            dummy="$WORK/dummy-$tool"
+            mkdir -p "$dummy/DEBIAN"
+            printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: kiyoshi-packages\nDescription: dummy so libglib2.0-dev:%s can install; tools run natively\n' \
+                "$tool" "$GLIB_DEV_VER" "$BUILD_ARCH" > "$dummy/DEBIAN/control"
+            dpkg-deb --root-owner-group -b "$dummy" "$WORK/$tool-dummy.deb" >/dev/null
+            dpkg -i "$WORK/$tool-dummy.deb" >/dev/null 2>&1
+            for deb in "$WORK"/"$tool"_*.deb; do
+                [ -e "$deb" ] && dpkg-deb -x "$deb" /
+            done
+            say "dummy $tool:all $GLIB_DEV_VER installed (not in this suite; native tools restored)"
         done
     fi
     if [ "${#TARGET_DEV_DEPS[@]}" -gt 0 ] \
@@ -210,20 +238,6 @@ PY
         RC=1
     fi
 fi
-# gtk2-ng needs fribidi; list what its configure asks for beyond the stock list
-say "gtk2-ng configure.ac requirements:"
-grep -nE 'PKG_CHECK_MODULES|_required_version=|AM_PATH|--with-|--enable-' ng/configure.ac | grep -ciE 'fribidi' | sed 's/^/fribidi mentions: /' | code
-if apt-get install -y -qq "libfribidi-dev:$BUILD_ARCH" >/dev/null 2>&1; then say "libfribidi-dev:$BUILD_ARCH: ok"; else say "FAILED: libfribidi-dev:$BUILD_ARCH"; fi
-if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
-    if apt-get install -y -qq --no-install-recommends libgtk2.0-bin >/dev/null 2>&1 \
-        && command -v gtk-update-icon-cache >/dev/null; then
-        say "native gtk-update-icon-cache: ok"
-    else
-        say "FAILED: installing native gtk-update-icon-cache"
-        RC=1
-    fi
-fi
-
 step "Build gtk2-ng with the distro's debian/ directory"
 # Version: <upstream>+git<date of the commit>-1<flavor><N>~<target>, e.g.
 # 2.24.33+git20261105-1ng1~ubuntu22.04 (the date, not the hash: it sorts)
@@ -261,7 +275,8 @@ if [ -n "$STOCK_VER" ]; then
       # New symbols in libgtk2.0-0 are only reported (the check level is 4 in the distro's
       # rules, which fails the build): the diff stays in build.log, and it is the ABI result
       DH_OPTIONS="-Nlibgtk2.0-doc -Nlibgail-doc"
-      if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ]; then
+      if [ "$BUILD_ARCH" != "$(dpkg --print-architecture)" ] \
+          && grep -q '^Package: gir1.2-gtk-2.0$' debian/control; then
           DH_OPTIONS="$DH_OPTIONS -Ngir1.2-gtk-2.0"
       fi
       env "${CROSS_ENV[@]}" DPKG_GENSYMBOLS_CHECK_LEVEL=0 DH_OPTIONS="$DH_OPTIONS" \

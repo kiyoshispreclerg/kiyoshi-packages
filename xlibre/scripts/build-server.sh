@@ -68,6 +68,9 @@ xis)
     # backports the fork's tag still lacks: xlibre/patches/xis-<channel> (none for beta)
     apply_patches "$src" "xis-$CHANNEL"
 
+    up="$(tree_version "$src")"
+    [ -n "$up" ] || die "cannot read the version from the XiS meson.build"
+
     # Rename the core package (not the udeb) in file names and contents.
     ( cd "$src/debian" || exit
       for f in xserver-xlibre-core.*; do
@@ -80,7 +83,7 @@ xis)
           s/(Package: xserver-xis-core\n.*?Provides:\n)/$1 xserver-xlibre-core (= \${binary:Version}),\n/s;
           s/(Package: xserver-xis-core\n.*?Conflicts:\n)/$1 xserver-xlibre-core,\n/s;
           s/(Package: xserver-xis-core\n.*?Replaces:\n)/$1 xserver-xlibre-core,\n/s;
-          s/(Package: xserver-xis-core\n.*?) xserver-xlibre-common \(>= \$\{source:Version\}\)/$1 xserver-xlibre-common/s;
+          s/(Package: xserver-xis-core\n.*?) xserver-xlibre-common \(>= \$\{source:Version\}\)/$1 xserver-xlibre-common (>= 2:'"$up"')/s;
       ' control )
 
     # Version: 2:<upstream>-<packaging rev>xis<N>~<target>, e.g. 2:25.2.2-1xis2~jammy.
@@ -88,8 +91,6 @@ xis)
     # XiS revision N (XIS_REVISION, default 1): it sorts above the upstream package
     # of that version, rises with every N, and any later upstream version (25.2.3)
     # is above all of them.
-    up="$(tree_version "$src")"
-    [ -n "$up" ] || die "cannot read the version from the XiS meson.build"
     cur="$(dpkg-parsechangelog -l "$src/debian/changelog" -S Version)"
     prel="${cur##*-}"; prel="${prel%%[!0-9]*}"; prel="${prel:-1}"
     rev="${prel}xis${xrev}"

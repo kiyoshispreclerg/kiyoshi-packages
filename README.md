@@ -57,11 +57,11 @@ names as theirs (`xserver-xlibre-core`, `xserver-xlibre-input-libinput`,
 | Component | Contents |
 |---|---|
 | `stable` | XLibre 25.1.x and its drivers |
-| `beta` | XLibre 25.2.x and its drivers |
+| `beta` | XLibre 25.3.x and its drivers |
 | `main` | what both share (`x11proto-dev`) and the programs below |
 
 Enable **one** of `stable` and `beta`, not both. The default install from the
-repository package enables `beta` (XLibre 25.2); it asks via debconf, so you can
+repository package enables `beta` (XLibre 25.3); it asks via debconf, so you can
 choose `stable` instead, and switch any time with
 `sudo dpkg-reconfigure kiyoshi-packages-repo`.
 
@@ -69,7 +69,7 @@ choose `stable` instead, and switch any time with
 
 `xserver-xis-core` is the XiS server (Kiyoshi's XLibre fork) as a
 drop-in replacement for `xserver-xlibre-core`, in both `stable` (based on XLibre
-25.1) and `beta` (25.2). It provides, conflicts
+25.1) and `beta` (25.3). It provides, conflicts
 with and replaces it, so you install the one you prefer and everything else
 (drivers, `xserver-xlibre`) keeps working with either:
 

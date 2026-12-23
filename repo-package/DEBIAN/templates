@@ -4,5 +4,5 @@ Choices: beta, stable
 Default: beta
 Description: XLibre channel to enable:
  The repository always offers the Kiyoshi programs. Choose which XiS and XLibre X
- servers channel to enable as well: "beta" (XLibre 25.2, the default) or
+ servers channel to enable as well: "beta" (XLibre 25.3, the default) or
  "stable" (XLibre 25.1).

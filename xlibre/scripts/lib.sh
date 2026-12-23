@@ -78,7 +78,7 @@ resolve_ref() {
 
 # core_input KIND FIELD: the commit / revision typed in the workflow for the
 # core server of this $CHANNEL. KIND = xlibre|xis, FIELD = COMMIT|REV.
-# (stable = 25.1, beta = 25.2; env XLIBRE_STABLE_COMMIT, XIS_BETA_REV, ...)
+# (stable = 25.1, beta = 25.3; env XLIBRE_STABLE_COMMIT, XIS_BETA_REV, ...)
 core_input() { local v="${1^^}_${CHANNEL^^}_$2"; echo "${!v:-}"; }
 
 # check_commit KIND: if a commit was given for the core KIND (xlibre|xis) of this
@@ -89,7 +89,7 @@ core_input() { local v="${1^^}_${CHANNEL^^}_$2"; echo "${!v:-}"; }
 check_commit() {
     local kind="$1" commit rev what uref url base d bsha
     commit="$(core_input "$kind" COMMIT)"; rev="$(core_input "$kind" REV)"
-    what="$kind $([ "$CHANNEL" = stable ] && echo 25.1 || echo 25.2)"
+    what="$kind $([ "$CHANNEL" = stable ] && echo 25.1 || echo 25.3)"
     if [ -z "$commit" ]; then
         [ -z "$rev" ] || die "$what: revision $rev given without a commit"
         return 0

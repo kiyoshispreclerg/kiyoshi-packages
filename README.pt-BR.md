@@ -57,11 +57,11 @@ mais um `x11proto-dev` mais novo.
 | Componente | Conteúdo |
 |---|---|
 | `stable` | XLibre 25.1.x e seus drivers |
-| `beta` | XLibre 25.2.x e seus drivers |
+| `beta` | XLibre 25.3.x e seus drivers |
 | `main` | o que os dois dividem (`x11proto-dev`) e os programas abaixo |
 
 Ative **um só** entre `stable` e `beta`, não os dois. A instalação padrão pelo
-pacote do repositório ativa a `beta` (XLibre 25.2); ele pergunta via debconf, então
+pacote do repositório ativa a `beta` (XLibre 25.3); ele pergunta via debconf, então
 você pode escolher a `stable`, e trocar quando quiser com
 `sudo dpkg-reconfigure kiyoshi-packages-repo`.
 
@@ -69,7 +69,7 @@ você pode escolher a `stable`, e trocar quando quiser com
 
 O `xserver-xis-core` é o servidor XiS (o fork do XLibre do Kiyoshi) como substituto
 direto do `xserver-xlibre-core`, tanto na `stable` (baseada no XLibre 25.1)
-quanto na `beta` (25.2). Ele fornece,
+quanto na `beta` (25.3). Ele fornece,
 conflita e substitui esse pacote: você instala o que preferir e o resto
 (drivers, `xserver-xlibre`) continua funcionando com qualquer um:
 

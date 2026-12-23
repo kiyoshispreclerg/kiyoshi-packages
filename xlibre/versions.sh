@@ -14,10 +14,10 @@ PACKAGING_REF="${PACKAGING_REF:-xlibre/latest}"
 
 # ---- the X server, per channel -------------------------------------------------
 SERVER_URL="$UPSTREAM_BASE/xserver.git"
-# beta   = XLibre 25.2.x
-BETA_REF="${BETA_REF:-latest:xlibre-xserver-25\.2\.[0-9]+}"
+# beta   = XLibre 25.3.x (the newest series; stable is the previous one)
+BETA_REF="${BETA_REF:-latest:xlibre-xserver-25\.3\.[0-9]+}"
 # stable = XLibre 25.1.x. Its packaging is the one NexusSfan had for 25.1.7: the
-# 25.2 one expects files the 25.1 tree does not have.
+# beta one expects files the 25.1 tree does not have.
 STABLE_REF="${STABLE_REF:-latest:xlibre-xserver-25\.1\.[0-9]+}"
 STABLE_PACKAGING_REF=2eefc79ccda036c06ab717d1302bc179f695d1e7   # debian/ at 2:25.1.7-1
 
@@ -25,6 +25,6 @@ STABLE_PACKAGING_REF=2eefc79ccda036c06ab717d1302bc179f695d1e7   # debian/ at 2:2
 # The Kiyoshi fork of XLibre, packaged as xserver-xis-core: a drop-in alternative
 # to xserver-xlibre-core in both channels. It is built from the fork's tag that
 # matches the XLibre tag of the channel: xlibre-xserver-25.1.10 -> xis-xserver-25.1.10
-# (test-xis-release-25.1 for stable, test-xis-release-25.2 for beta). If the fork
+# (test-xis-release-25.1 for stable, test-xis-release-25.3 for beta). If the fork
 # has no such tag yet, XiS is skipped for that channel with a warning.
 XIS_URL="${XIS_URL:-https://github.com/kiyoshispreclerg/xserver.git}"

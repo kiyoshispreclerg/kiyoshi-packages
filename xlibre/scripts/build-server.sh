@@ -2,7 +2,7 @@
 # build-server.sh stable | beta | xis
 #
 # stable, beta: xlibre-server from the official X11Libre/xserver tag (STABLE_REF,
-#         BETA_REF in versions.sh: the newest 25.1.x / 25.2.x tag) inside the
+#         BETA_REF in versions.sh: the newest 25.1.x / 25.3.x tag) inside the
 #         vendored debian/ (xlibre/packaging/xlibre-server[-stable]). All its binary packages are published.
 # xis:    xserver-xis-core, the XiS fork as a drop-in for xserver-xlibre-core of
 #         $CHANNEL: the same packaging as that channel's server with the XiS tree

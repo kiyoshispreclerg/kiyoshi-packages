@@ -98,6 +98,13 @@ sudo apt install gtk2-ng
 sudo apt install libgtk2.0-0 libgtk2.0-common libgtk2.0-bin
 ```
 
+Instale e troque com o `apt` na linha de comando, como acima, não pelo
+Synaptic: o resolvedor dele não acompanha o Provides/Conflicts versionado
+que esses pacotes usam para substituir o GTK2 da distribuição e, em vez de
+manter os programas que dependem da biblioteca antiga, propõe removê-los.
+O apt resolve a mesma transação corretamente, removendo só os pacotes da
+distribuição que estão sendo substituídos.
+
 Num sistema multilib (GTK2 i386 instalado), troque as duas arquiteturas no
 mesmo comando. Instalar só o lado amd64 deixa o gtk2-ng/gtk2-king da outra
 arquitetura no lugar, e o dpkg então recusa a biblioteca nova porque a

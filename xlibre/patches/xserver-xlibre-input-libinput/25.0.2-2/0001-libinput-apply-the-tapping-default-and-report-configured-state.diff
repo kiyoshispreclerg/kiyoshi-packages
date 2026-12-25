@@ -1,0 +1,41 @@
+From f00365cc178a9d49083557570f24655427ae1824 Mon Sep 17 00:00:00 2001
+From: David <david@code.contractors>
+Date: Mon, 26 Oct 2026 03:15:37 -0400
+Subject: [PATCH] libinput: apply the tapping default and report configured
+ state
+
+The tap property initialization introduced in d07bc609 always reports tapping enabled, even when the configured libinput tap state is disabled. This makes fresh touchpads advertise taps that do not generate button events, and misreports an explicit Tapping off configuration.
+
+Apply the intended enabled-by-default policy when parsing Tapping, where it actually reaches libinput and still honors explicit options. Initialize the writable property from the configured value, including the existing configuration-failure fallback.
+
+Fixes: d07bc60926d3 ("libinput: option tapping by default enabled")
+---
+ src/xf86libinput.c | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+diff --git a/src/xf86libinput.c b/src/xf86libinput.c
+index e1d1c44..42ed050 100644
+--- a/src/xf86libinput.c
++++ b/src/xf86libinput.c
+@@ -2902,7 +2902,7 @@ xf86libinput_parse_tap_option(InputInfoPtr pInfo,
+ 
+ 	tap = xf86SetBoolOption(pInfo->options,
+ 				"Tapping",
+-				libinput_device_config_tap_get_enabled(device));
++				TRUE);
+ 
+ 	if (libinput_device_config_tap_set_enabled(device, tap) !=
+ 	    LIBINPUT_CONFIG_STATUS_SUCCESS) {
+@@ -5675,8 +5675,7 @@ LibinputInitTapProperty(DeviceIntPtr dev,
+ 			struct xf86libinput *driver_data,
+ 			struct libinput_device *device)
+ {
+-	// By default tapping property config is true
+-	BOOL tap = driver_data->options.tapping ? driver_data->options.tapping : TRUE;
++	BOOL tap = driver_data->options.tapping;
+ 
+ 	if (!subdevice_has_capabilities(dev, CAP_POINTER))
+ 		return;
+-- 
+2.43.0
+

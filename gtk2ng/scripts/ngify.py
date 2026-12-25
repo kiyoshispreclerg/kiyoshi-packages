@@ -201,10 +201,18 @@ def main():
         # replaces the distro's package (and, for king, the ng one). Qualify
         # architecture-specific binaries so i386 and amd64 replacements coexist.
         stock = list(old_names)
-        others = [newname(tmpl, "ng")] if F == "king" else []
+        # The other flavor, either way: switching flavors must remove it on
+        # every architecture before the new library unpacks. Scoped to this
+        # architecture, apt may unpack the i386 library while the amd64 one
+        # of the old flavor is still installed, and dpkg then refuses it:
+        # the old amd64 package conflicts the distro name this architecture
+        # provides, and a Provides is not architecture-scoped. An unqualified
+        # Conflicts on the other flavor makes apt remove both first.
+        others = [newname(tmpl, "ng" if F == "king" else "king")]
         provides = split_deps(get(fields, "Provides") or "")
         provides += ["%s (= %s)" % (n, a.stock_ver) for n in stock]
-        provides += ["%s (= %s)" % (n, version) for n in others]
+        if F == "king":
+            provides += ["%s (= %s)" % (n, version) for n in others]
         put(fields, "Provides", ", ".join(provides), after="Depends")
         arch = get(fields, "Architecture")
         # Only conflict/replace names that are real packages in this target:
@@ -215,7 +223,8 @@ def main():
         others_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in others]
         for fld in ("Conflicts", "Replaces"):
             cur = split_deps(get(fields, fld) or "")
-            put(fields, fld, ", ".join(cur + stock_replaced + others_replaced), after="Provides")
+            extra = stock_replaced + (others if fld == "Conflicts" else others_replaced)
+            put(fields, fld, ", ".join(cur + extra), after="Provides")
 
         put(fields, "Package", new)
         put(fields, "Source", "gtk2-" + F)

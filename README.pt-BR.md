@@ -105,9 +105,22 @@ manter os programas que dependem da biblioteca antiga, propõe removê-los.
 O apt resolve a mesma transação corretamente, removendo só os pacotes da
 distribuição que estão sendo substituídos.
 
-Num sistema multilib (GTK2 i386 instalado), troque as duas arquiteturas no
-mesmo comando. Instalar só o lado amd64 deixa o gtk2-ng/gtk2-king da outra
-arquitetura no lugar, e o dpkg então recusa a biblioteca nova porque a
+Num sistema multilib (GTK2 i386 instalado), nomeie as duas arquiteturas
+no mesmo comando ao instalar. O metapacote só recomenda os pacotes
+i386, e onde o arquivo i386 da distribuição está atrasado (Ubuntu
+26.04) o apt pula essa recomendação em silêncio e só o lado amd64
+troca, deixando a biblioteca i386 da distribuição no lugar. Nomear
+todos os pacotes runtime das duas arquiteturas força o apt a resolver
+a transação inteira de uma vez:
+
+```sh
+sudo apt install gtk2-ng libgtk2-ng-0:amd64 libgtk2-ng-0:i386 libgail-ng-18:amd64 libgail-ng-18:i386 libgail-ng-common:amd64 libgail-ng-common:i386 gtk2-ng-engines-pixbuf:amd64 gtk2-ng-engines-pixbuf:i386
+# o mesmo vale para o gtk2-king, com king no lugar de ng em todos os nomes
+```
+
+Trocar de flavor num sistema multilib também precisa nomear as duas
+arquiteturas no mesmo comando. Instalar só o lado amd64 deixa o
+gtk2-ng/gtk2-king da outra arquitetura no lugar, e o dpkg então recusa a biblioteca nova porque a
 antiga fornece e conflita o nome do pacote da distribuição entre
 arquiteturas:
 

@@ -86,6 +86,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--flavor", choices=["ng", "king"], default="ng")
     ap.add_argument("--stock-ver", required=True, help="version of the distro's gtk+2.0 packages")
+    ap.add_argument("--stock-ver-i386", default="",
+                    help="stock version on i386 when it differs (Ubuntu's i386 archive lags)")
     ap.add_argument("--commit", default="", help="gtk2-ng commit the packages were built from")
     ap.add_argument("--out", required=True)
     ap.add_argument("debs", nargs="+")
@@ -211,6 +213,15 @@ def main():
         others = [newname(tmpl, "ng" if F == "king" else "king")]
         provides = split_deps(get(fields, "Provides") or "")
         provides += ["%s (= %s)" % (n, a.stock_ver) for n in stock]
+        # Ubuntu's i386 archive carries an older gtk+2.0 than amd64 (on
+        # 26.04: libgtk2.0-0 2.24.33-6ubuntu1 against libgtk2.0-0t64
+        # 2.24.33-10), and libgtk2.0-dev:i386 depends on that exact
+        # version. Providing only the amd64 stock version leaves that
+        # dependency unsatisfiable, so apt silently skips the
+        # metapackage's i386 recommends and the stock library stays.
+        if get(fields, "Architecture") == "i386" and a.stock_ver_i386 \
+                and a.stock_ver_i386 != a.stock_ver:
+            provides += ["%s (= %s)" % (n, a.stock_ver_i386) for n in stock]
         if F == "king":
             provides += ["%s (= %s)" % (n, version) for n in others]
         put(fields, "Provides", ", ".join(provides), after="Depends")
@@ -220,6 +231,12 @@ def main():
         # architecture, and conflicting them blocks the other architecture.
         stock_replaced = [n if arch == "all" else "%s:%s" % (n, arch)
                           for n in stock if n in available]
+        # Same lagging i386 archive: the real stock package there may be
+        # the pre-t64 name, which this build does not produce, so it is
+        # not in "available" and would escape Conflicts/Replaces.
+        if arch == "i386" and a.stock_ver_i386 and a.stock_ver_i386 != a.stock_ver:
+            stock_replaced += ["%s:i386" % n for n in stock
+                               if "%s:i386" % n not in stock_replaced]
         others_replaced = [n if arch == "all" else "%s:%s" % (n, arch) for n in others]
         for fld in ("Conflicts", "Replaces"):
             cur = split_deps(get(fields, fld) or "")

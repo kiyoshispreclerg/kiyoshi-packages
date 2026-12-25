@@ -350,7 +350,17 @@ if [ "$BUILD_RC" = 0 ]; then
     ( cd cmp/ng && find . -type f -o -type l | sort ) > cmp/files.ng
     comm -23 cmp/files.stock cmp/files.ng | grep -vE '/share/(doc|man|locale|gtk-doc)/' | code
     step "Packages: renamed to gtk2-$FLAVOR, with the metapackage"
-    if python3 "$HERE/scripts/ngify.py" --flavor "$FLAVOR" --stock-ver "$STOCK_VER" --commit "$NG_COMMIT" \
+    # The stock version the i386 archive actually carries, which on
+    # Ubuntu lags the amd64 source version; ngify needs it so the i386
+    # packages provide the version libgtk2.0-dev:i386 depends on.
+    STOCK_VER_I386=""
+    if [ "$BUILD_ARCH" = i386 ]; then
+        STOCK_VER_I386="$(apt-cache policy libgtk2.0-0t64:i386 libgtk2.0-0:i386 2>/dev/null \
+            | awk '/Candidate:/ && $2 != "(none)" {print $2; exit}')"
+        say "stock version on i386: \`$STOCK_VER_I386\`"
+    fi
+    if python3 "$HERE/scripts/ngify.py" --flavor "$FLAVOR" --stock-ver "$STOCK_VER" \
+            --stock-ver-i386 "$STOCK_VER_I386" --commit "$NG_COMMIT" \
             --out "$WORK/ngdebs" ./*.deb >"$REPORT_DIR/ngify.log" 2>&1; then
         find "$WORK/ngdebs" -name '*.deb' -printf '%f\n' | sort | code
         cp "$WORK"/ngdebs/*.deb "$REPORT_DIR/"

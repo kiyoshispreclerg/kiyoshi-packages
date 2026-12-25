@@ -132,7 +132,10 @@ jobs:
     # The install paths a user actually takes, which the smoke job's
     # explicit .deb list does not prove (SMOKE_INSTALL_PATHS=1 in
     # gtk2ng/scripts/smoke-multilib.sh): installing only the metapackage
-    # from the published repository with recommends on, upgrading that
+    # from the published repository with recommends on, on multilib also
+    # installing from stock naming both architectures' packages in one
+    # apt command (the reliable path where the metapackage's i386
+    # recommends are skipped, as on Ubuntu 26.04), upgrading that
     # install to the packages built in this run, and switching flavor
     # (ng -> king). Each target runs twice: multilib, naming both
     # architectures in the switch, and amd64-only, naming only the

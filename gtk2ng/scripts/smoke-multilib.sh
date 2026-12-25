@@ -11,6 +11,9 @@
 # actually takes, which installing an explicit list of .deb files does not
 # prove: installing the metapackage alone from the published repository
 # (recommends on, so the i386 runtime must follow on a multilib system),
+# on multilib also installing from stock naming both architectures'
+# packages in one apt command (the documented reliable path where the
+# metapackage's i386 recommends are skipped, as on Ubuntu 26.04),
 # upgrading that install to the packages built in this run, and switching
 # flavor (ng -> king). That mode runs as its own job that does not gate
 # the release: the published repository lags the build by one revision,
@@ -265,6 +268,63 @@ fi
 run_programs "after metapackage-only install"
 check "dpkg is consistent" dpkg --audit
 check "apt has nothing broken" apt-get check
+
+if [ "$MULTILIB" = 1 ]; then
+# The metapackage's i386 recommends are weak: where swapping the i386
+# library would break an exact-version dependency of the distro's i386
+# archive (Ubuntu 26.04, whose i386 gtk+2.0 lags the amd64 one), apt
+# skips the recommendation silently and only the amd64 side switches,
+# which is what the scenario above reports. Naming both architectures'
+# packages in one command is the documented reliable path there: the
+# explicit request forces apt to solve the whole transaction or fail
+# loudly. Exercise that exact command from stock on both architectures,
+# like a multilib user starting out, so it proves the install itself
+# and not a leftover of the metapackage scenario. The upgrade scenario
+# below then starts from this published install, as before.
+step "Restore stock GTK2 on both architectures"
+if apt-get install -y "$STOCKLIB:amd64" "$STOCKLIB:i386" \
+        >"$REPORT_DIR/restore-stock.log" 2>&1; then
+    ok "stock GTK2 restored on both architectures"
+else
+    bad "restoring stock GTK2 on both architectures"
+    tail -n 20 "$REPORT_DIR/restore-stock.log" | tee -a "$R"
+fi
+for a in amd64 i386; do
+    check "stock $STOCKLIB:$a is installed again" bash -c \
+        "dpkg-query -W -f='\${Status}' '$STOCKLIB:$a' 2>/dev/null | grep -q 'install ok installed'"
+    check "gtk2-$FLAVOR library:$a was removed before the both-architectures install" bash -c \
+        "! dpkg-query -W -f='\${Status}' 'libgtk2-$FLAVOR-0:$a' 2>/dev/null | grep -q 'install ok installed'"
+done
+
+step "Install gtk2-$FLAVOR naming both architectures in one command"
+# Only the Multi-Arch: same runtime packages are named per architecture;
+# libgtk2-$FLAVOR-bin is foreign and libgtk2-$FLAVOR-common is shared
+# (Architecture: all), and the metapackage pulls those in. This is the
+# same package set the metapackage recommends for i386, named explicitly
+# for both sides instead of left to the resolver's recommends handling.
+BOTH_ARCHES=("gtk2-$FLAVOR"
+    "libgtk2-$FLAVOR-0:amd64" "libgtk2-$FLAVOR-0:i386"
+    "libgail-$FLAVOR-18:amd64" "libgail-$FLAVOR-18:i386"
+    "libgail-$FLAVOR-common:amd64" "libgail-$FLAVOR-common:i386"
+    "gtk2-$FLAVOR-engines-pixbuf:amd64" "gtk2-$FLAVOR-engines-pixbuf:i386")
+say "- apt-get install -y -o APT::Install-Recommends=true ${BOTH_ARCHES[*]}"
+if apt-get install -y -o APT::Install-Recommends=true "${BOTH_ARCHES[@]}" \
+        >"$REPORT_DIR/both-arches.log" 2>&1; then
+    ok "apt install gtk2-$FLAVOR naming amd64 and i386 packages in one command"
+else
+    bad "apt install gtk2-$FLAVOR naming amd64 and i386 packages in one command"
+    tail -n 20 "$REPORT_DIR/both-arches.log" | tee -a "$R"
+fi
+for a in amd64 i386; do
+    check "stock $STOCKLIB:$a was replaced by the both-architectures install" bash -c \
+        "! dpkg-query -W -f='\${Status}' '$STOCKLIB:$a' 2>/dev/null | grep -q 'install ok installed'"
+    check "gtk2-$FLAVOR library is installed for $a after both-architectures install" bash -c \
+        "dpkg-query -W -f='\${Status}' 'libgtk2-$FLAVOR-0:$a' 2>/dev/null | grep -q 'install ok installed'"
+done
+run_programs "after both-architectures install"
+check "dpkg is consistent after both-architectures install" dpkg --audit
+check "apt has nothing broken after both-architectures install" apt-get check
+fi
 
 step "Upgrade the published install to the packages built in this run"
 PUBLISHED_VER="$(dpkg-query -W -f='${Version}' "libgtk2-$FLAVOR-0:amd64" 2>/dev/null || true)"

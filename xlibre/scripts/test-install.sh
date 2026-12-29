@@ -101,7 +101,9 @@ ok=1
 # Older targets can take over 10s to accept clients here (dbus timeout
 # during startup), so give the namespace check a longer window.
 for _ in $(seq 60); do
-    if DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>/dev/null | grep -q 'X-NAMESPACE'; then ok=0; break; fi
+    # No grep -q: it exits on the match, xdpyinfo dies of SIGPIPE
+    # writing the rest, and pipefail turns the check into a failure.
+    if DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>/dev/null | grep 'X-NAMESPACE' >/dev/null; then ok=0; break; fi
     sleep 0.5
 done
 if [ $ok -ne 0 ]; then

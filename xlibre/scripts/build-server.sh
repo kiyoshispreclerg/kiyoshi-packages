@@ -108,6 +108,31 @@ install_build_deps "$src"
 rm -rf "$dest"; mkdir -p "$dest"
 if [ "$mode" = xis ]; then
     mv "$WORK"/src/xserver-xis-core_*.deb "$dest/" 2>/dev/null || die "xserver-xis-core .deb not produced"
+    if [ "$CHANNEL" = beta ]; then
+        # Namespace launcher wrapper, packaging only (no fork change):
+        # the real server becomes usr/lib/xorg/Xorg.real and the wrapper
+        # script takes usr/lib/xorg/Xorg, so every launch path (display
+        # manager rootless, Xorg.wrap, startx) goes through it.  It is a
+        # pass-through unless /etc/X11/namespace.conf exists, which the
+        # config shipped in the core package below.
+        step "xserver-xis-core: namespace launcher wrapper + config"
+        core=$(ls "$dest"/xserver-xis-core_*.deb)
+        tmp=$(mktemp -d)
+        mkdir "$tmp/root"
+        dpkg-deb -x "$core" "$tmp/root"
+        mkdir "$tmp/root/DEBIAN"; chmod 755 "$tmp/root/DEBIAN"
+        dpkg-deb -e "$core" "$tmp/root/DEBIAN"
+        mv "$tmp/root/usr/lib/xorg/Xorg" "$tmp/root/usr/lib/xorg/Xorg.real"
+        install -m 755 "$XLIBRE_DIR/packaging/xis-namespace/Xorg.wrapper" \
+            "$tmp/root/usr/lib/xorg/Xorg"
+        sed -i 's/^Depends: /Depends: xauth, /' "$tmp/root/DEBIAN/control"
+        mkdir -p "$tmp/root/etc/X11"
+        install -m 644 "$XLIBRE_DIR/packaging/xis-namespace/namespace.conf" \
+            "$tmp/root/etc/X11/namespace.conf"
+        echo "/etc/X11/namespace.conf" >> "$tmp/root/DEBIAN/conffiles"
+        dpkg-deb --root-owner-group -b "$tmp/root" "$core" >/dev/null
+        rm -rf "$tmp"
+    fi
 else
     find "$WORK/src" -maxdepth 1 -name '*-dbgsym_*' -delete
     find "$WORK/src" -maxdepth 1 -name '*.deb' -exec mv {} "$dest/" \;

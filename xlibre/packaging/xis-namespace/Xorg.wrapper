@@ -1,0 +1,39 @@
+#!/bin/sh
+# Namespace launcher wrapper: when /etc/X11/namespace.conf exists,
+# declare the launcher cookie (-auth) as the root namespace token in
+# a merged config and start the real server with -namespace.
+# Otherwise a plain pass-through.  Installed as usr/lib/xorg/Xorg by
+# the xserver-xis-core packaging; the real server is Xorg.real.
+real=/usr/lib/xorg/Xorg.real
+nsconfig=/etc/X11/namespace.conf
+
+if [ -r "$nsconfig" ]; then
+	authfile= explicit= prev=
+	for arg in "$@"; do
+		case "$prev" in
+		-auth) authfile=$arg ;;
+		-namespace) explicit=1 ;;
+		esac
+		prev=$arg
+	done
+	if [ -z "$explicit" ] && [ -n "$authfile" ] && [ -r "$authfile" ] &&
+	   command -v xauth >/dev/null 2>&1; then
+		cookie=$(xauth -f "$authfile" list 2>/dev/null |
+			awk '$2 == "MIT-MAGIC-COOKIE-1" { print $3; exit }')
+		if [ -n "$cookie" ]; then
+			rundir=${XDG_RUNTIME_DIR:-/tmp}
+			[ -d "$rundir" ] && [ -w "$rundir" ] || rundir=/tmp
+			merged=$(mktemp "$rundir/.xis-namespace.XXXXXX" 2>/dev/null)
+			if [ -n "$merged" ]; then
+				if { printf 'auth MIT-MAGIC-COOKIE-1 %s\n' "$cookie"
+				     cat "$nsconfig"; } > "$merged"; then
+					set -- "$@" -namespace "$merged"
+				else
+					rm -f "$merged"
+				fi
+			fi
+		fi
+	fi
+fi
+
+exec "$real" "$@"

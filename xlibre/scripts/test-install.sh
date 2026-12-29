@@ -88,6 +88,25 @@ apt-get check >/dev/null || fail "apt-get check after switch"
 Xorg -version 2>&1 | sed -n '1,3p'
 dummy_check xserver-xis-core
 
+if [ -f /etc/X11/namespace.conf ]; then
+step "namespace config in core: X-NAMESPACE active through the wrapper"
+# A launcher cookie, like a display manager or xinit would hand over:
+# the wrapper must declare it as the root token and switch the
+# extension on.  xdpyinfo presenting that cookie must see it.
+rm -f /tmp/ns-auth
+xauth -f /tmp/ns-auth add :96 MIT-MAGIC-COOKIE-1 0123456789abcdef0123456789abcdef
+Xorg :96 -config /tmp/dummy.conf -auth /tmp/ns-auth -logfile /tmp/xorg-ns.log -noreset -novtswitch -sharevts &
+pid=$!
+ok=1
+for _ in $(seq 20); do
+    if DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>/dev/null | grep -q 'X-NAMESPACE'; then ok=0; break; fi
+    sleep 0.5
+done
+kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+[ $ok -eq 0 ] || { tail -30 /tmp/xorg-ns.log; fail "X-NAMESPACE not active with namespace.conf present"; }
+echo "X-NAMESPACE active"
+fi
+
 step "switch back to xserver-xlibre-core"
 apt-get install -y --no-install-recommends xserver-xlibre-core
 if installed xserver-xis-core; then fail "xserver-xis-core still installed"; fi

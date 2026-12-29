@@ -98,7 +98,9 @@ xauth -f /tmp/ns-auth add :96 MIT-MAGIC-COOKIE-1 0123456789abcdef0123456789abcde
 Xorg :96 -config /tmp/dummy.conf -auth /tmp/ns-auth -logfile /tmp/xorg-ns.log -noreset -novtswitch -sharevts &
 pid=$!
 ok=1
-for _ in $(seq 20); do
+# Older targets can take over 10s to accept clients here (dbus timeout
+# during startup), so give the namespace check a longer window.
+for _ in $(seq 60); do
     if DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>/dev/null | grep -q 'X-NAMESPACE'; then ok=0; break; fi
     sleep 0.5
 done

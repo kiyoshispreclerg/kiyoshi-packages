@@ -104,6 +104,16 @@ for _ in $(seq 60); do
     if DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>/dev/null | grep -q 'X-NAMESPACE'; then ok=0; break; fi
     sleep 0.5
 done
+if [ $ok -ne 0 ]; then
+    # Diagnose while the server is still up: did xdpyinfo fail to
+    # connect/authenticate, or connect without seeing the extension?
+    echo "--- xdpyinfo with the launcher cookie:"
+    DISPLAY=:96 XAUTHORITY=/tmp/ns-auth xdpyinfo 2>&1 | head -40 || true
+    echo "--- xdpyinfo without auth:"
+    DISPLAY=:96 XAUTHORITY=/dev/null xdpyinfo 2>&1 | head -40 || true
+    echo "--- xauth list (hostname: $(hostname)):"
+    xauth -f /tmp/ns-auth list || true
+fi
 kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
 [ $ok -eq 0 ] || { tail -30 /tmp/xorg-ns.log; fail "X-NAMESPACE not active with namespace.conf present"; }
 echo "X-NAMESPACE active"
